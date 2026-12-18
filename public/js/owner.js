@@ -136,6 +136,12 @@ function mountShell(main) {
   };
   const paint = () => {
     strip.innerHTML = tabs.map((t) => `<div class="os-tab" role="tab" tabindex="0" data-id="${t.id}" aria-selected="${t === active}" title="${esc(t.title)}"><span class="os-tt">${esc(t.title)}</span><button type="button" class="os-x" aria-label="Tutup tab ${esc(t.title)}" tabindex="-1">×</button></div>`).join('');
+    const on = $('.os-tab[aria-selected="true"]', strip);
+    if (on && strip.scrollWidth > strip.clientWidth) {
+      const a = on.getBoundingClientRect(); const b = strip.getBoundingClientRect();
+      if (a.left < b.left || a.right > b.right) strip.scrollLeft += a.right > b.right ? a.right - b.right + 8 : a.left - b.left - 8;
+    }
+    labelTables();
   };
   const showList = (t) => {
     t.sub = false; t.dirty = false; t.bar.hidden = true; t.page.hidden = false;
@@ -590,6 +596,15 @@ const mt = {
   btn: (attr, label, icon = PENCIL, cls = '') => `<button type="button" class="mt-act${cls}" ${attr} aria-label="${label}">${icon}<span>${label}</span></button>`,
   link: (href, label, icon) => `<a class="mt-act" href="${href}" target="_blank" rel="noopener" aria-label="${label}">${icon}<span>${label}</span></a>`,
 };
+// column names on each cell, so a table can read as cards on a phone
+function labelTables() {
+  document.querySelectorAll('.os table.mt:not([data-l])').forEach((t) => {
+    const names = [...(t.tHead?.rows[0]?.cells || [])].map((c) => c.textContent.trim());
+    [...t.tBodies].forEach((tb) => [...tb.rows].forEach((r) => [...r.cells].forEach((c, i) => { if (!c.colSpan || c.colSpan === 1) c.dataset.l = names[i] || ''; })));
+    t.dataset.l = '1';
+  });
+}
+if (typeof MutationObserver !== 'undefined') new MutationObserver(() => labelTables()).observe(document.documentElement, { childList: true, subtree: true });
 const EYE = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12z"/><circle cx="12" cy="12" r="2.8"/></svg>';
 const BIN = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4.5 7h15M9.5 7V4.5h5V7M6.5 7l1 12.5h9l1-12.5"/></svg>';
 // form card: title strip, fields, then Hapus (when editing) on the left and Batal/Simpan on the right
@@ -1108,21 +1123,19 @@ function listPrivate(pane, redraw) {
   const s = S.load();
   const on = s.packages.filter((p) => p.private?.enabled).length;
   pane.innerHTML = head(`${on} dari ${s.packages.length} paket bisa dipesan private. Customer memilih tanggal dan jumlah orang sendiri, cek ketersediaan, lalu mengirim permintaan. Anda setujui di Pesanan, baru tagihan Midtrans terkirim.`, '<a class="btn btn-line" href="private-trip" target="_blank" rel="noopener">Lihat halaman ↗</a>') +
-    mt.table([{ t: 'Paket' }, { t: 'Rombongan' }, { t: 'Harga per orang', r: 1 }, { t: 'Biaya rombongan', r: 1 }, { t: 'Contoh total', r: 1 }, { t: 'Pesan paling lambat', r: 1 }, { t: 'Status' }, { t: 'Aksi', r: 1 }],
+    '<div class="pv-table">' + mt.table([{ t: 'Paket' }, { t: 'Rombongan' }, { t: 'Harga per orang', r: 1 }, { t: 'Contoh total', r: 1 }, { t: 'Status' }, { t: 'Aksi', r: 1 }],
       s.packages.map((p) => {
         const v = p.private || {};
         const unit = pvUnit(p); const ticket = Number(p.ticketPrice) || 0; const sur = Number(v.surcharge) || 0;
         const strike = v.strike ? v.strike + ticket : 0;
         const ex = v.enabled ? (unit + ticket) * v.minPax + sur : 0;
         return `<tr>${mt.name(p.title, `${p.days} hari · ${DIR_SHORT[p.direction]}`)}
-          ${v.enabled ? mt.name(`${v.minPax} sampai ${v.maxPax} orang`, v.groups ? `maks. ${v.groups} rombongan per tanggal` : 'tanpa batas rombongan') : '<td><span class="mt-dash">-</span></td>'}
-          <td class="r"><div class="mt-two r"><span>${strike ? `<s class="mt-strike">${S.rupiah(strike)}</s> ` : ''}<b>${S.rupiah(unit + ticket)}</b></span><small>darat ${S.rupiah(unit)}${v.price ? '' : ' (harga paket)'} + tiket ${S.rupiah(ticket)}</small></div></td>
-          <td class="r"><div class="mt-two r"><span>${S.rupiah(sur)}</span><small>sekali per rombongan</small></div></td>
-          <td class="r">${v.enabled ? `<div class="mt-two r"><span>${S.rupiah(ex)}</span><small>${v.minPax} orang + biaya rombongan</small></div>` : '<span class="mt-dash">-</span>'}</td>
-          ${mt.num(v.enabled ? `${v.leadDays} hari` : '-')}
+          ${v.enabled ? `<td><div class="mt-name"><strong>${v.minPax} sampai ${v.maxPax} orang</strong><small>${v.groups ? `Maks. ${v.groups} rombongan per tanggal` : 'Tanpa batas rombongan'}</small><small>Pesan paling lambat ${v.leadDays} hari sebelum berangkat</small></div></td>` : '<td><span class="mt-dash">-</span></td>'}
+          <td class="r"><div class="mt-two r"><span>${strike ? `<s class="mt-strike">${S.rupiah(strike)}</s> ` : ''}<b>${S.rupiah(unit + ticket)}</b></span><small>darat ${S.rupiah(unit)}${v.price ? '' : ' (harga paket)'}</small><small>+ tiket ${S.rupiah(ticket)}</small></div></td>
+          <td class="r">${v.enabled ? `<div class="mt-two r"><span>${S.rupiah(ex)}</span><small>${v.minPax} orang${sur ? `, sudah termasuk biaya rombongan ${S.rupiah(sur)}` : ''}</small></div>` : '<span class="mt-dash">-</span>'}</td>
           ${mt.pill(v.enabled && p.published, 'Aktif', v.enabled ? 'Paket disembunyikan' : 'Nonaktif')}${mt.act(`data-pv="${esc(p.id)}"`)}</tr>`;
       }), 'Belum ada paket. Tambah dulu di menu Paket.',
-      'Harga per orang yang tampil ke customer = harga darat private (atau harga darat paket kalau dikosongkan) + tiket pesawat dari menu Paket. Customer yang beli tiket sendiri tidak membayar tiket. Biaya rombongan dibayar sekali per rombongan, bukan per orang.');
+      'Harga per orang yang tampil ke customer = harga darat private (atau harga darat paket kalau dikosongkan) + tiket pesawat dari menu Paket. Customer yang beli tiket sendiri tidak membayar tiket. Biaya rombongan dibayar sekali per rombongan, bukan per orang.') + '</div>';
   $$('[data-pv]', pane).forEach((b) => (b.onclick = () => editPrivate(pane, b.dataset.pv, redraw)));
 }
 
@@ -1208,7 +1221,7 @@ function listBookings(pane) {
     ${b.quote?.private ? `<div class="muted">Darat ${S.rupiah(b.quote.landUnit)} x ${b.pax}${b.quote.surcharge ? ` · biaya rombongan private ${S.rupiah(b.quote.surcharge)}` : ''}${b.status === 'permintaan' ? ' · cek kesiapan tim di tanggal itu sebelum menyetujui' : ''}</div>` : ''}
     ${b.quote?.itinerary ? `<details${b.status === 'permintaan' ? ' open' : ''}><summary>Rencana per hari</summary><ol class="ct-itin" style="margin-top:8px">${b.quote.itinerary.map((d, i) => `<li><strong>Hari ${i + 1} · ${esc(d.city)}${d.region ? ` <span class="muted">(${esc(d.region)})</span>` : ''}${d.travelDay ? ' · hari perjalanan' : ''}</strong>${d.leg ? `<small>Dari ${esc(d.leg.from)}${d.leg.mode ? ', ' + esc(d.leg.mode) : ''}, sekitar ${hrs(d.leg.hours)} jam</small><br>` : ''}${d.spots.length ? esc(d.spots.map((x) => `${x.name} (${hrs(x.hours)} jam)`).join(', ')) : '<span class="muted">Hari bebas</span>'}</li>`).join('')}</ol></details>` : ''}
     ${b.ownerNote && b.status === 'dibatalkan' ? `<div class="muted">Ditolak: ${esc(b.ownerNote)}</div>` : ''}
-    <div class="muted">Tiket: ${b.ticketMode === 'self' ? 'beli sendiri' : 'dibelikan owner'} · ${b.kind === 'private' ? 'estimasi ' : ''}${S.rupiah(b.total)}${b.discount ? ` (promo ${esc(b.promoCode)} −${S.rupiah(b.discount)})` : ''} · <a href="${waLink(b.wa)}" target="_blank" rel="noopener">WA ${esc(b.wa)}</a>${b.email ? ' · ' + esc(b.email) : ''}</div>
+    <div class="muted">Tiket: ${b.ticketMode === 'self' ? 'beli sendiri' : 'dibelikan owner'} · total ${b.kind === 'private' ? 'sementara ' : ''}${S.rupiah(b.total)}${b.discount ? ` (promo ${esc(b.promoCode)} −${S.rupiah(b.discount)})` : ''} · <a href="${waLink(b.wa)}" target="_blank" rel="noopener">WA ${esc(b.wa)}</a>${b.email ? ' · ' + esc(b.email) : ''}</div>
     ${payInfo(b)}
     ${b.kind === 'private' && (b.status === 'permintaan' || b.status === 'menunggu_pembayaran') && !b.paidAt ? `<form class="pp" data-pp="${esc(b.id)}"><label class="field"><span>Harga final total (Rp)</span><input class="input" name="total" type="number" min="10000" step="1000" value="${b.total}" required></label><button class="btn btn-sun btn-sm">${b.status === 'permintaan' ? 'Setujui dan kirim tagihan' : 'Ubah tagihan'}</button>${b.status === 'permintaan' ? `<button type="button" class="btn btn-line btn-sm" data-rj="${esc(b.id)}">Tolak</button>` : ''}<small class="muted">${b.status === 'permintaan' ? 'Cek rute dan harga dengan customer dulu. Setelah disetujui, customer bisa membayar lewat Midtrans di halaman pesanannya.' : 'Batas bayar dihitung ulang dari sekarang.'}</small></form>` : ''}
     ${b.note ? `<div class="muted">Catatan: ${esc(b.note)}</div>` : ''}
