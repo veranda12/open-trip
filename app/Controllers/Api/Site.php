@@ -39,6 +39,20 @@ class Site extends BaseApi
         return $b ? $this->ok($b) : $this->error(lang('Site.bookingNotFound'), 404);
     }
 
+    /** Taken dates of a package's private trip, for the "cek ketersediaan" button on the package page. */
+    public function privateAvailability(string $id)
+    {
+        $this->lang();
+
+        return $this->attempt(function () use ($id) {
+            if (! $this->allowed('avail', 60)) {
+                return $this->error(lang('Site.tooMany'), 429);
+            }
+
+            return $this->ok($this->trips()->privateAvailability($id));
+        });
+    }
+
     public function promo(string $code)
     {
         $this->lang();

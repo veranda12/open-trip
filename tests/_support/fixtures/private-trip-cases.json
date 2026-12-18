@@ -1,0 +1,36 @@
+{
+  "today": "2027-01-10",
+  "pkg": {
+    "days": 5, "landPrice": 9000000, "ticketPrice": 5500000, "allowSelfTicket": true,
+    "private": { "enabled": true, "minPax": 2, "maxPax": 10, "price": 11000000, "strike": 0, "surcharge": 2500000, "leadDays": 14, "groups": 1,
+      "blackout": [{ "from": "2027-03-01", "to": "2027-03-05" }] }
+  },
+  "busy": [{ "from": "2027-04-10", "to": "2027-04-14" }],
+  "cases": [
+    { "name": "valid request", "plan": { "date": "2027-02-01", "pax": 4, "ticketMode": "owner" }, "errors": [] },
+    { "name": "earliest allowed date", "plan": { "date": "2027-01-24", "pax": 2, "ticketMode": "owner" }, "errors": [] },
+    { "name": "one day before the lead time", "plan": { "date": "2027-01-23", "pax": 2, "ticketMode": "owner" }, "errors": ["pvDateLead"] },
+    { "name": "no date", "plan": { "date": "", "pax": 2, "ticketMode": "owner" }, "errors": ["pvDateNeed"] },
+    { "name": "impossible date", "plan": { "date": "2027-02-30", "pax": 2, "ticketMode": "owner" }, "errors": ["badDate"] },
+    { "name": "too few people", "plan": { "date": "2027-02-01", "pax": 1, "ticketMode": "owner" }, "errors": ["pvPaxRange"] },
+    { "name": "too many people", "plan": { "date": "2027-02-01", "pax": 11, "ticketMode": "owner" }, "errors": ["pvPaxRange"] },
+    { "name": "people not a whole number", "plan": { "date": "2027-02-01", "pax": "3.5", "ticketMode": "owner" }, "errors": ["pvPaxRange"] },
+    { "name": "trip ends inside a blocked period", "plan": { "date": "2027-02-25", "pax": 2, "ticketMode": "owner" }, "errors": ["pvBlackout"] },
+    { "name": "trip ends the day before a blocked period", "plan": { "date": "2027-02-24", "pax": 2, "ticketMode": "owner" }, "errors": [] },
+    { "name": "trip overlaps an approved group", "plan": { "date": "2027-04-06", "pax": 2, "ticketMode": "owner" }, "errors": ["pvFull"] },
+    { "name": "trip starts the day after an approved group", "plan": { "date": "2027-04-15", "pax": 2, "ticketMode": "owner" }, "errors": [] },
+    { "name": "two groups allowed at once", "override": { "groups": 2 }, "plan": { "date": "2027-04-12", "pax": 2, "ticketMode": "owner" }, "errors": [] },
+    { "name": "no limit on groups", "override": { "groups": 0 }, "plan": { "date": "2027-04-12", "pax": 2, "ticketMode": "owner" }, "errors": [] },
+    { "name": "private not offered", "override": { "enabled": false }, "plan": { "date": "2027-02-01", "pax": 4, "ticketMode": "owner" }, "errors": ["pvOff"] },
+    { "name": "own ticket not allowed", "pkgOverride": { "allowSelfTicket": false }, "plan": { "date": "2027-02-01", "pax": 4, "ticketMode": "self" }, "errors": ["noSelfTicket"] },
+    { "name": "several problems at once", "plan": { "date": "2027-01-12", "pax": 0, "ticketMode": "owner" }, "errors": ["pvDateLead", "pvPaxRange"] }
+  ],
+  "quotes": [
+    { "name": "private price, ticket by us, surcharge once", "plan": { "date": "2027-02-01", "pax": 4, "ticketMode": "owner" },
+      "expect": { "landUnit": 11000000, "land": 44000000, "tickets": 22000000, "surcharge": 2500000, "total": 68500000 } },
+    { "name": "own ticket", "plan": { "date": "2027-02-01", "pax": 3, "ticketMode": "self" },
+      "expect": { "land": 33000000, "tickets": 0, "total": 35500000 } },
+    { "name": "no private price falls back to the package price", "override": { "price": 0, "surcharge": 0 }, "plan": { "date": "2027-02-01", "pax": 2, "ticketMode": "owner" },
+      "expect": { "landUnit": 9000000, "total": 29000000 } }
+  ]
+}

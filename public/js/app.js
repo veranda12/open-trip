@@ -4,6 +4,7 @@ import * as S from './store.js';
 import { posterSVG } from './posters.js';
 import { runIntro } from './intro.js';
 import * as CT from './customtrip.js';
+import * as PV from './privatetrip.js';
 
 const $ = (sel, el = document) => el.querySelector(sel);
 const $$ = (sel, el = document) => [...el.querySelectorAll(sel)];
@@ -148,9 +149,102 @@ function openBreakdown(q, date, promo, points = 0) {
   };
 }
 
+// same markup as private_breakdown() in app/Helpers/trip_helper.php
+function dateRange(iso, days) {
+  const end = S.addDays(iso, Math.max(0, days - 1));
+  if (end === iso) return S.tanggal(iso);
+  const [a, b] = [S.tanggal(iso).split(' '), S.tanggal(end).split(' ')];
+  if (a[2] !== b[2]) return S.tanggal(iso) + ' – ' + S.tanggal(end);
+  return (a[1] === b[1] ? a[0] : a[0] + ' ' + a[1]) + ' – ' + S.tanggal(end);
+}
+function privateBreakdown(q, date = '') {
+  return `
+      <div><span>${T('landX', S.rupiah(q.landUnit), q.pax)}</span><span>${S.rupiah(q.land)}</span></div>
+      <div><span>${q.ticketMode === 'self' ? T('ticketSelf') : T('ticketX', S.rupiah(q.ticket), q.pax)}</span><span>${S.rupiah(q.tickets)}</span></div>` + (q.surcharge ? `
+      <div><span>${T('pvSurchargeLine')}</span><span>${S.rupiah(q.surcharge)}</span></div>` : '') + (date ? `
+      <div class="muted"><span>${T('date')}</span><span>${dateRange(date, q.days)}</span></div>` : '') + `
+      <div class="total"><span>${T('estTotal')}</span><span>${S.rupiah(q.total)}</span></div>`;
+}
+// a rule error of privatetrip.js as a sentence (dates written out, like Trips::pvMessage on the server)
+const pvMsg = (e) => T(e.key, ...e.args.map((a) => (PV.validDate(a) ? S.tanggal(a) : a)));
+
+// Private trip of this package: own date and group size, checked against the dates other approved groups already have.
+// The request goes to the owner first (status "menunggu persetujuan"); payment opens once they approve and send the bill.
+function initPrivateBox(p) {
+  const box = $('#pvbox');
+  if (!box || !p.private?.enabled) return;
+  const st = { date: '', pax: Number(box.dataset.min), mode: 'owner', busy: null, today: S.today(), ok: false };
+  const out = $('#pvavail');
+  const send = $('#pvform button[type="submit"]');
+  const show = (text, good) => { out.hidden = !text; out.textContent = text || ''; out.classList.toggle('is-ok', !!good); out.classList.toggle('is-bad', !good); };
+  const update = () => {
+    $('#pvpax').textContent = st.pax;
+    const plan = { date: st.date, pax: st.pax, ticketMode: st.mode };
+    $('#pvbd').innerHTML = privateBreakdown(PV.quote(p, plan), PV.validDate(st.date) ? st.date : '');
+    st.ok = false;
+    if (send) send.disabled = true;
+    if (st.busy === null) return;
+    const r = PV.check(p, plan, st.today, st.busy);
+    st.ok = !r.errors.length;
+    show(st.ok ? T('pvFree', S.tanggal(st.date), S.tanggal(r.end)) : pvMsg(r.errors[0]), st.ok);
+    if (send) send.disabled = !st.ok;
+  };
+  const checkNow = async () => {
+    const btn = $('#pvcheck');
+    btn.disabled = true;
+    show(T('pvChecking'), true);
+    try {
+      const a = await S.privateAvail(p.id);
+      st.busy = a.busy; st.today = a.today; p.private = a.private; // the owner's latest settings and taken dates
+      update();
+    } catch (e) { show(e.message, false); } finally { btn.disabled = false; }
+  };
+  $('#pvcheck').onclick = checkNow;
+  $('#pvdate').onchange = (e) => { st.date = e.target.value; if (st.busy) update(); else checkNow(); };
+  $$('[data-pq]', box).forEach((b) => (b.onclick = () => { st.pax = Math.max(p.private.minPax, Math.min(p.private.maxPax, st.pax + Number(b.dataset.pq))); update(); }));
+  $$('input[name="pvmode"]', box).forEach((r) => (r.onchange = () => { st.mode = r.value; update(); }));
+  // the two ways to join: open trip (shared group, fixed dates) or private (own group, own date)
+  $$('[data-bmode]').forEach((b) => (b.onclick = () => {
+    const priv = b.dataset.bmode === 'private';
+    $$('[data-bmode]').forEach((x) => x.setAttribute('aria-pressed', String(x === b)));
+    $('#openbox').hidden = priv;
+    box.hidden = !priv;
+    const u = new URL(location.href);
+    if (priv) u.searchParams.set('mode', 'private'); else u.searchParams.delete('mode');
+    history.replaceState(null, '', u);
+  }));
+  if ($('#pvform')) $('#pvform').onsubmit = async (e) => {
+    e.preventDefault();
+    if (!st.ok) return toast(T('pvCheckFirst'));
+    const f = Object.fromEntries(new FormData(e.target));
+    if (!f.name.trim() || f.wa.replace(/\D/g, '').length < 8) return toast(T('needNameWa'));
+    const b = await submitting(e.target, () => orLogin('?mode=private#book', () => S.addBooking({ kind: 'private', packageId: p.id, date: st.date, pax: st.pax, ticketMode: st.mode,
+      name: f.name.trim(), wa: f.wa.trim(), email: (f.email || '').trim(), note: f.note || '' })));
+    if (!b) { st.busy = null; return; } // the date may have been taken meanwhile: check again before the next try
+    location.href = S.P() + 'pesanan/' + encodeURIComponent(b.id);
+  };
+  update();
+}
+
+// ---------- private trip list ----------
+function initPrivates() {
+  const f = $('#pvf');
+  const go = () => {
+    const q = new URLSearchParams();
+    for (const [k, v] of new FormData(f)) if (v !== '') q.append(k, v);
+    location.href = S.P() + 'private-trip' + (q.toString() ? '?' + q : '');
+  };
+  f.onchange = go;
+  f.onsubmit = (e) => { e.preventDefault(); go(); };
+  $('#pvsort').onchange = (e) => { f.sort.value = e.target.value; go(); };
+  // filters fold away on phones so the cards come first
+  if (matchMedia('(max-width: 760px)').matches) $('.pf-wrap', f).open = false;
+}
+
 function initTrip() {
   const p = S.getPkg(decodeURIComponent(location.pathname.split('/').filter(Boolean).pop() || ''));
   if (!p) return;
+  initPrivateBox(p);
   const firstOpen = S.upcoming(p).find((d) => S.seatsLeft(d) > 0);
   const st = { dep: firstOpen?.id, qty: 1, mode: 'owner', promo: null };
   $('#mbgo').onclick = (e) => { e.preventDefault(); $('#book').scrollIntoView({ behavior: 'smooth' }); };
@@ -681,7 +775,7 @@ function initWrongAcc() {
   };
 }
 
-({ home: initHome, wrongacc: initWrongAcc, dests: initDests, trips: initTrips, trip: initTrip, booking: () => { initBooking(); initBookingForms(); }, check: initCheck, custom: initCustom, auth: initAuth, account: initAccount })[page]?.();
+({ home: initHome, wrongacc: initWrongAcc, dests: initDests, trips: initTrips, privates: initPrivates, trip: initTrip, booking: () => { initBooking(); initBookingForms(); }, check: initCheck, custom: initCustom, auth: initAuth, account: initAccount })[page]?.();
 if (page === 'owner') import('./owner.js').then((m) => m.renderOwner(main));
 
 // top bar + gentle parallax on the island photo (transform only)

@@ -42,7 +42,8 @@ class Notify
             }
             $b = db_connect()->table('bookings')->where('id', $bookingId)->get()->getRowArray();
             if ($b) {
-                self::deliver($set, 'Permintaan custom trip baru ' . $bookingId, self::compose($trips, $b));
+                $pkgReq = ! empty(json_decode($b['quote'] ?: '{}', true)['private']);
+                self::deliver($set, ($pkgReq ? 'Permintaan private trip baru ' : 'Permintaan custom trip baru ') . $bookingId, self::compose($trips, $b));
             }
         } catch (Throwable $e) {
             log_message('error', '[notify] private request {id}: {m}', ['id' => $bookingId, 'm' => $e->getMessage()]);
@@ -148,16 +149,19 @@ class Notify
             if (! empty($q['custom'])) {
                 $dests = (string) ($q['country'] ?? '');
             }
+            $pkgReq = ! empty($q['private']); // private trip of a package: same itinerary, own date and group
             $wa    = self::phone((string) $b['wa']);
             $lines = [
-                'PERMINTAAN CUSTOM TRIP BARU', '',
+                $pkgReq ? 'PERMINTAAN PRIVATE TRIP BARU' : 'PERMINTAAN CUSTOM TRIP BARU', '',
                 'Kode: ' . $b['id'],
+                ...($pkgReq ? ['Paket: ' . preg_replace('/^Private · /u', '', (string) $b['title'])] : []),
                 'Nama: ' . $b['name'],
                 'WhatsApp: ' . ($wa !== '' ? '+' . $wa . ' (https://wa.me/' . $wa . ')' : $b['wa']),
                 'Email: ' . ($b['email'] ?: '-'),
                 'Arah: ' . ($b['direction'] === 'in' ? 'Dari luar negeri ke Indonesia' : 'Dari Indonesia ke luar negeri'),
                 (! empty($q['custom']) ? 'Negara: ' : 'Destinasi: ') . $dests,
-                'Lama: ' . ($q['days'] ?? '-') . ' hari · ' . (int) $b['pax'] . ' orang · mulai ' . ($b['date'] ? tanggal($b['date']) : 'tanggal menyusul'),
+                'Lama: ' . ($q['days'] ?? '-') . ' hari · ' . (int) $b['pax'] . ' orang · ' . ($pkgReq && $b['date'] ? date_range($b['date'], (int) $q['days']) : 'mulai ' . ($b['date'] ? tanggal($b['date']) : 'tanggal menyusul')),
+                ...($pkgReq && ! empty($q['surcharge']) ? ['Biaya rombongan private: ' . rupiah((int) $q['surcharge'])] : []),
                 'Tiket pesawat: ' . ($b['ticket_mode'] === 'self' ? 'beli sendiri' : 'dibelikan kami'),
                 'Estimasi: ' . rupiah((int) $b['total']),
             ];

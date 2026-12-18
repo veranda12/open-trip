@@ -7,9 +7,9 @@ import { CITIES, cityLabel, findCity } from './places.js';
 const $ = (sel, el = document) => el.querySelector(sel);
 const $$ = (sel, el = document) => [...el.querySelectorAll(sel)];
 const DIR_LONG = { out: 'Dari Indonesia ke luar negeri', in: 'Dari luar negeri ke Indonesia' };
-const LABEL = { pesanan: 'Pesanan', tunggu: 'Daftar tunggu', pesawat: 'Penerbangan', ulasan: 'Ulasan', paket: 'Paket', destinasi: 'Destinasi', custom: 'Custom trip', promo: 'Promo', faq: 'FAQ', pengaturan: 'Pengaturan', log: 'Aktivitas' };
-const GROUPS = [['Operasional', ['pesanan', 'tunggu', 'pesawat', 'ulasan']], ['Katalog', ['paket', 'destinasi', 'custom', 'promo', 'faq']], ['Sistem', ['pengaturan', 'log']]];
-const VIEW = () => ({ paket: listPackages, destinasi: listDests, custom: listCustom, pesanan: listBookings, tunggu: listWaitlist, promo: listPromos, faq: listFaqs, log: listAudit, ulasan: listReviews, pesawat: listFlights, pengaturan: settings });
+const LABEL = { pesanan: 'Pesanan', tunggu: 'Daftar tunggu', pesawat: 'Penerbangan', ulasan: 'Ulasan', paket: 'Paket', destinasi: 'Destinasi', custom: 'Master custom trip', private: 'Private trip', promo: 'Promo', faq: 'FAQ', pengaturan: 'Pengaturan', log: 'Aktivitas' };
+const GROUPS = [['Operasional', ['pesanan', 'tunggu', 'pesawat', 'ulasan']], ['Katalog', ['paket', 'private', 'destinasi', 'custom', 'promo', 'faq']], ['Sistem', ['pengaturan', 'log']]];
+const VIEW = () => ({ paket: listPackages, destinasi: listDests, custom: listCustom, private: listPrivate, pesanan: listBookings, tunggu: listWaitlist, promo: listPromos, faq: listFaqs, log: listAudit, ulasan: listReviews, pesawat: listFlights, pengaturan: settings });
 let bookingFilter = '';
 
 // runs a change on the server; on failure shows the server's message and returns false
@@ -405,145 +405,585 @@ function editDest(pane, id, redraw) {
   window.scrollTo(0, 0);
 }
 
-// ---------- custom trip: countries, regions, cities, attractions, travel times ----------
+// ---------- master data tables ----------
+// Every master table looks the same: light header row with small grey labels, the name in bold with a grey line
+// under it, codes in monospace, amounts on the right, a status pill and "Ubah" on the right, a short help line under
+// the table. Add and edit forms open in the same tab (with the back bar) as a card of the same look.
+const PENCIL = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16zM14 6l4 4"/></svg>';
+const mt = {
+  table: (cols, rows, empty, help = '') => `<div class="mt-card"><div class="mt-scroll"><table class="mt"><thead><tr>${cols.map((c) => `<th${c.r ? ' class="r"' : ''}>${c.t}</th>`).join('')}</tr></thead>
+    <tbody>${rows.length ? rows.join('') : `<tr><td colspan="${cols.length}" class="mt-empty">${empty}</td></tr>`}</tbody></table></div></div>${help ? `<p class="mt-help">${help}</p>` : ''}`,
+  name: (title, line) => `<td><div class="mt-name"><strong>${esc(title)}</strong>${line ? `<small>${esc(line)}</small>` : ''}</div></td>`,
+  two: (top, code) => `<td><div class="mt-two"><span>${esc(top)}</span>${code ? `<code class="mt-mono">${esc(code)}</code>` : ''}</div></td>`,
+  text: (t) => `<td>${t === '' || t == null ? '<span class="mt-dash">-</span>' : esc(t)}</td>`,
+  mono: (t) => `<td>${t ? `<code class="mt-mono">${esc(t)}</code>` : '<span class="mt-dash">-</span>'}</td>`,
+  num: (t) => `<td class="r">${esc(t)}</td>`,
+  money: (n) => `<td class="r">${S.rupiah(n)}</td>`,
+  pill: (on, yes = 'Aktif', no = 'Nonaktif') => `<td><span class="mt-pill${on ? '' : ' is-off'}">${on ? yes : no}</span></td>`,
+  act: (attr) => `<td class="r"><button type="button" class="mt-act" ${attr}>${PENCIL}<span>Ubah</span></button></td>`,
+};
+// form card: title strip, fields, then Hapus (when editing) on the left and Batal/Simpan on the right
+const mtForm = (title, body, { del = '', note = '' } = {}) => `<form class="mt-card mt-form" novalidate>
+  <div class="mt-form-head"><h2>${title}</h2></div>
+  <div class="mt-form-body"><div class="form-grid">${body}</div>${note ? `<p class="mt-help">${note}</p>` : ''}</div>
+  <div class="mt-form-foot">${del ? `<button type="button" class="btn btn-line btn-sm mt-del" data-del>${del}</button>` : '<span></span>'}<span class="mt-form-btns"><button type="button" class="btn btn-line" data-cancel>Batal</button><button class="btn btn-sun">Simpan</button></span></div></form>`;
+const fld = (label, input, hint = '', full = false) => `<label class="field${full ? ' full' : ''}"><span>${label}</span>${input}${hint ? `<small class="muted">${hint}</small>` : ''}</label>`;
+const inpt = (name, v, attrs = '') => `<input class="input" name="${name}" value="${esc(v ?? '')}" ${attrs}>`;
+const numIn = (name, v, attrs = '') => `<input class="input" name="${name}" type="number" inputmode="decimal" value="${v ?? ''}" ${attrs}>`;
+const opts = (list, v) => list.map(([k, t]) => `<option value="${esc(k)}"${k === v ? ' selected' : ''}>${esc(t)}</option>`).join('');
+const nOr = (v, d) => (v === '' || v == null || Number.isNaN(Number(v)) ? d : Number(v));
+// straight-line distance in km (same as App\Libraries\Geo::km)
+function km(a, b) {
+  if (a?.lat == null || b?.lat == null) return null;
+  const r = Math.PI / 180;
+  const h = Math.sin((b.lat - a.lat) * r / 2) ** 2 + Math.cos(a.lat * r) * Math.cos(b.lat * r) * Math.sin((b.lon - a.lon) * r / 2) ** 2;
+  return Math.round(6371 * 2 * Math.asin(Math.min(1, Math.sqrt(h))));
+}
+const like = (q, ...texts) => !q || texts.some((t) => String(t || '').toLowerCase().includes(q.toLowerCase()));
+
+// free world list (GeoNames + OurAirports), asked once per panel visit
+let geoInfo = null;
+async function geoList() {
+  if (!geoInfo) { try { geoInfo = await S.geoCountries(); } catch (e) { geoInfo = { ready: false, countries: [], credit: '' }; } }
+  return geoInfo;
+}
+const GEO_EMPTY = 'Data negara dan kota dunia belum diisi di server. Jalankan <code>php spark geo:import</code> sekali (gratis, dari GeoNames dan OurAirports), lalu buka lagi menu ini. Sampai itu, semua kolom tetap bisa diisi manual.';
+
+// ---------- custom trip master data: countries, regions, cities, attractions, travel times, limits ----------
 // The customer's builder follows these numbers (public/js/customtrip.js); the server checks them again.
+// Every change saves the whole country through the same endpoint (Trips::saveCustomCountry), which checks it all.
 const hrs = (n) => String(Math.round(Number(n) * 10) / 10).replace('.', ',');
+const CT_TABS = { negara: 'Negara', wilayah: 'Wilayah', kota: 'Kota', wisata: 'Tempat wisata', rute: 'Rute antar kota', aturan: 'Aturan trip' };
+const CT_ADD = { negara: 'Tambah negara', wilayah: 'Tambah wilayah', kota: 'Tambah kota', wisata: 'Tambah tempat wisata', rute: 'Tambah rute' };
+const ctView = { tab: 'negara', country: '', q: '' }; // kept while the panel is open
+const ctList = () => S.load().custom || [];
+const ctGet = (id) => JSON.parse(JSON.stringify(ctList().find((x) => x.id === id) || null));
+const cityOf = (c, id) => c.cities.find((x) => x.id === id);
+const regionOf = (c, id) => c.regions.find((x) => x.id === id);
+
+const CT_TABLE = {
+  negara: (list, q) => mt.table([{ t: 'Negara' }, { t: 'Kode' }, { t: 'Isi' }, { t: 'Lama trip', r: 1 }, { t: 'Min. orang', r: 1 }, { t: 'Tiket PP / orang', r: 1 }, { t: 'Status' }, { t: 'Aksi', r: 1 }],
+    list.filter((c) => like(q, c.name, c.nameEn, c.iso2)).map((c) => `<tr>${mt.name(c.name, DIR_LONG[c.direction])}${mt.mono(c.iso2)}
+      <td><div class="mt-two"><span>${c.regions.length} wilayah · ${c.cities.length} kota</span><small>${c.spots.length} tempat wisata · ${c.legs.length} rute</small></div></td>
+      ${mt.num(`${c.minDays}–${c.maxDays} hari`)}${mt.num(c.minPax)}${mt.money(c.ticketPrice)}${mt.pill(c.active)}${mt.act(`data-e="negara|${esc(c.id)}"`)}</tr>`),
+    'Belum ada negara. Tambah sendiri, atau muat contoh China dan Korea lalu ubah sesuai kebutuhan.',
+    'Negara nonaktif tidak tampil di halaman Custom trip. Customer memilih satu negara, lalu satu kota per hari. Permintaannya masuk ke Pesanan untuk Anda setujui.'),
+  wilayah: (list, q) => mt.table([{ t: 'Wilayah' }, { t: 'Negara' }, { t: 'Kode provinsi' }, { t: 'Kota', r: 1 }, { t: 'Bandara internasional' }, { t: 'Aksi', r: 1 }],
+    list.flatMap((c) => c.regions.filter((r) => like(q, r.name, r.nameEn)).map((r) => {
+      const cs = c.cities.filter((x) => x.regionId === r.id);
+      const air = cs.filter((x) => x.intlAirport).map((x) => x.name + (x.airport ? ` (${x.airport})` : '')).join(', ');
+      return `<tr>${mt.name(r.name, r.nameEn || 'Nama Inggris belum diisi')}${mt.text(c.name)}${mt.mono(r.geoCode)}${mt.num(cs.length)}${mt.text(air)}${mt.act(`data-e="wilayah|${esc(c.id)}|${esc(r.id)}"`)}</tr>`;
+    })), 'Belum ada wilayah.',
+    'Kota yang berdekatan dikelompokkan dalam satu wilayah. Satu trip hanya di satu wilayah, kecuali trip yang cukup panjang (lihat Aturan trip).'),
+  kota: (list, q) => mt.table([{ t: 'Kota' }, { t: 'Negara' }, { t: 'Bandara' }, { t: 'Tempat wisata', r: 1 }, { t: 'Rute', r: 1 }, { t: 'Harga per hari', r: 1 }, { t: 'Aksi', r: 1 }],
+    list.flatMap((c) => c.cities.filter((x) => like(q, x.name, x.nameEn, x.airport)).map((x) => `<tr>${mt.name(x.name, regionOf(c, x.regionId)?.name || '')}${mt.text(c.name)}
+      ${mt.two(x.intlAirport ? 'Internasional' : x.airport ? 'Domestik' : 'Tidak ada', x.airport)}${mt.num(c.spots.filter((y) => y.cityId === x.id).length)}
+      ${mt.num(c.legs.filter((l) => l.a === x.id || l.b === x.id).length)}${mt.money(x.dayPrice)}${mt.act(`data-e="kota|${esc(c.id)}|${esc(x.id)}"`)}</tr>`)),
+    'Belum ada kota.', 'Harga per hari mencakup hotel, pemandu, dan kendaraan per orang. Hari pertama dan terakhir trip harus di kota dengan bandara internasional.'),
+  wisata: (list, q) => mt.table([{ t: 'Tempat wisata' }, { t: 'Negara' }, { t: 'Lama kunjungan', r: 1 }, { t: 'Tiket / orang', r: 1 }, { t: 'Aksi', r: 1 }],
+    list.flatMap((c) => c.spots.filter((x) => like(q, x.name, x.nameEn, cityOf(c, x.cityId)?.name)).map((x) => {
+      const city = cityOf(c, x.cityId);
+      return `<tr>${mt.name(x.name, [city?.name, regionOf(c, city?.regionId)?.name].filter(Boolean).join(' · '))}${mt.text(c.name)}${mt.num(hrs(x.hours) + ' jam')}
+        ${x.price ? mt.money(x.price) : mt.num('Gratis')}${mt.act(`data-e="wisata|${esc(c.id)}|${esc(x.id)}"`)}</tr>`;
+    })), 'Belum ada tempat wisata.', 'Lama kunjungan dipakai untuk menghitung apakah satu hari masih cukup (batas jam per hari ada di Aturan trip). Tiket per orang.'),
+  rute: (list, q) => mt.table([{ t: 'Rute' }, { t: 'Negara' }, { t: 'Jarak garis lurus', r: 1 }, { t: 'Waktu tempuh', r: 1 }, { t: 'Harga / orang', r: 1 }, { t: 'Jenis' }, { t: 'Aksi', r: 1 }],
+    list.flatMap((c) => c.legs.map((l, i) => [l, i]).filter(([l]) => like(q, cityOf(c, l.a)?.name, cityOf(c, l.b)?.name, l.mode)).map(([l, i]) => {
+      const a = cityOf(c, l.a); const b = cityOf(c, l.b); const d = km(a, b);
+      const far = l.hours > c.longLegHours;
+      return `<tr>${mt.name(`${a?.name || '?'} ↔ ${b?.name || '?'}`, l.mode || 'Moda belum diisi')}${mt.text(c.name)}${mt.num(d == null ? '-' : `${d.toLocaleString('id-ID')} km`)}${mt.num(hrs(l.hours) + ' jam')}${mt.money(l.price)}
+        <td>${far ? `<span class="mt-pill is-warn">${c.longLegMode === 'block' ? 'Tidak bisa disambung' : 'Hari perjalanan'}</span>` : '<span class="mt-pill">Biasa</span>'}</td>${mt.act(`data-e="rute|${esc(c.id)}|${i}"`)}</tr>`;
+    })), 'Belum ada rute antar kota.', 'Hanya kota yang punya rute di sini yang bisa disambung di hari berikutnya. Rute di atas batas perjalanan jauh mengikuti Aturan trip.'),
+  aturan: (list, q) => mt.table([{ t: 'Negara' }, { t: 'Lama trip', r: 1 }, { t: 'Min. orang', r: 1 }, { t: 'Pesan paling lambat', r: 1 }, { t: 'Jam / hari', r: 1 }, { t: 'Tempat / hari', r: 1 }, { t: 'Perjalanan jauh' }, { t: 'Dua wilayah' }, { t: 'Aksi', r: 1 }],
+    list.filter((c) => like(q, c.name)).map((c) => `<tr>${mt.name(c.name, DIR_LONG[c.direction])}${mt.num(`${c.minDays}–${c.maxDays} hari`)}${mt.num(c.minPax)}${mt.num(`${c.leadDays} hari`)}
+      ${mt.num(hrs(c.maxHoursDay) + ' jam')}${mt.num(c.maxSpotsDay)}${mt.two(`di atas ${hrs(c.longLegHours)} jam`, c.longLegMode === 'block' ? 'tidak boleh' : `hari perjalanan, ${c.travelDaySpots} tempat`)}
+      ${mt.text(c.twoRegionDays ? `mulai ${c.twoRegionDays} hari` : 'Selalu satu wilayah')}${mt.act(`data-e="aturan|${esc(c.id)}"`)}</tr>`),
+    'Belum ada negara.', 'Angka ini menjaga supaya customer tidak memilih tempat yang terlalu jauh di hari yang sama. Server mengecek aturan yang sama saat permintaan dikirim.'),
+};
+
 function listCustom(pane, redraw) {
-  const s = S.load();
-  const list = s.custom || [];
-  pane.innerHTML = head(`${list.length} negara untuk custom trip. Customer memilih satu negara, lalu satu kota per hari dari wilayah yang Anda buat. Permintaan masuk ke Pesanan untuk Anda setujui.`, '<span style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn btn-line" id="ctdemo">Muat contoh China dan Korea</button><button class="btn btn-sun" id="addc">Tambah negara</button></span>') + `
-    <div class="rows">${list.map((c) => `<div class="row"><div class="cover">${cover(c, c.name)}</div><div><strong>${esc(c.name)}</strong><div class="muted" style="font-size:14px">${DIR_LONG[c.direction]} · ${c.regions.length} wilayah · ${c.cities.length} kota · ${c.spots.length} tempat wisata · ${c.legs.length} rute · ${c.minDays} sampai ${c.maxDays} hari · min. ${c.minPax} orang</div>${c.active ? '<span class="badge badge-sea">Tampil</span>' : '<span class="badge">Disembunyikan</span>'}</div>
-      <div class="acts"><button class="btn btn-line btn-sm" data-edit="${esc(c.id)}">Ubah</button><a class="btn btn-line btn-sm" href="custom-trip?country=${encodeURIComponent(c.id)}${c.direction === 'in' ? '&dir=in' : ''}">Lihat</a><button class="btn btn-line btn-sm" data-del="${esc(c.id)}">Hapus</button></div></div>`).join('') || '<div class="empty">Belum ada negara. Tambah sendiri, atau muat contoh China dan Korea lalu ubah sesuai kebutuhan.</div>'}</div>`;
-  $('#addc').onclick = () => editCustom(pane, null, redraw);
-  $('#ctdemo').onclick = async () => {
+  const list = ctList();
+  if (ctView.country && !list.some((c) => c.id === ctView.country)) ctView.country = '';
+  const pick = ctView.tab !== 'negara' && ctView.tab !== 'aturan';
+  const shown = () => list.filter((c) => !pick || !ctView.country || c.id === ctView.country);
+  pane.innerHTML = `<div class="mt-tools">
+      <div class="seg mt-tabs" role="group" aria-label="Master data custom trip">${Object.entries(CT_TABS).map(([k, v]) => `<button type="button" data-ctab="${k}" aria-pressed="${k === ctView.tab}">${v}</button>`).join('')}</div>
+      <div class="mt-tools-r">
+        ${pick ? `<select class="input" id="ctc" aria-label="Negara"><option value="">Semua negara</option>${opts(list.map((c) => [c.id, c.name]), ctView.country)}</select>` : ''}
+        <input class="input" type="search" id="ctq" placeholder="Cari nama" aria-label="Cari nama" value="${esc(ctView.q)}">
+        ${ctView.tab === 'negara' ? '<button class="btn btn-line" id="ctdemo" type="button">Muat contoh China dan Korea</button>' : ''}
+        ${ctView.tab === 'kota' ? '<button class="btn btn-line" id="ctimp" type="button">Impor dari data dunia</button>' : ''}
+        ${CT_ADD[ctView.tab] ? `<button class="btn btn-sun" id="ctadd" type="button"${ctView.tab !== 'negara' && !list.length ? ' disabled' : ''}>${CT_ADD[ctView.tab]}</button>` : ''}
+      </div></div>
+    <div id="ctt">${CT_TABLE[ctView.tab](shown(), ctView.q)}</div>`;
+  const bindRows = () => $$('[data-e]', pane).forEach((b) => (b.onclick = () => {
+    const [k, cid, x] = b.dataset.e.split('|');
+    CT_EDIT[k](pane, cid, x, redraw);
+  }));
+  bindRows();
+  $$('[data-ctab]', pane).forEach((b) => (b.onclick = () => { ctView.tab = b.dataset.ctab; ctView.q = ''; listCustom(pane, redraw); }));
+  $('#ctc', pane) && ($('#ctc', pane).onchange = (e) => { ctView.country = e.target.value; listCustom(pane, redraw); });
+  $('#ctq', pane).oninput = (e) => { ctView.q = e.target.value; $('#ctt', pane).innerHTML = CT_TABLE[ctView.tab](shown(), ctView.q); bindRows(); };
+  $('#ctadd', pane) && ($('#ctadd', pane).onclick = () => CT_EDIT[ctView.tab](pane, ctView.tab === 'negara' ? null : ctView.country || list[0].id, null, redraw));
+  $('#ctimp', pane) && ($('#ctimp', pane).onclick = () => importCities(pane, ctView.country || '', redraw));
+  $('#ctdemo', pane) && ($('#ctdemo', pane).onclick = async () => {
     if (!(await ask('Muat contoh China dan Korea Selatan? Negara contoh dengan ID yang sama akan ditimpa. Negara lain dan pesanan tidak berubah.', 'Muat contoh'))) return;
     if (await send(S.customDemo)) { toast('Contoh China dan Korea dimuat.'); redraw(); }
-  };
-  $$('[data-edit]', pane).forEach((b) => (b.onclick = () => editCustom(pane, b.dataset.edit, redraw)));
-  $$('[data-del]', pane).forEach((b) => (b.onclick = async () => {
-    const c = list.find((x) => x.id === b.dataset.del);
-    if (!(await ask(`Hapus ${c.name} dari custom trip? Semua wilayah, kota, tempat wisata, dan rutenya ikut terhapus. Pesanan yang sudah masuk tetap tersimpan.`, 'Hapus negara'))) return;
-    if (await send(() => S.deleteCustom(c.id))) { toast('Negara dihapus.'); redraw(); }
-  }));
+  });
 }
+
+// shows a form in the tab and wires Batal, Hapus and Simpan; save(f) returns a promise or false (when the form is not ready)
+function showForm(pane, crumb, html, { save, del, redraw, after }) {
+  sub(pane, crumb);
+  pane.innerHTML = html;
+  const f = $('form', pane);
+  $('[data-cancel]', f).onclick = redraw;
+  if (del) $('[data-del]', f).onclick = del;
+  f.onsubmit = async (e) => {
+    e.preventDefault();
+    const job = save(f);
+    if (!job) return;
+    if (await submitting(f, () => job)) { toast('Tersimpan.'); redraw(); }
+  };
+  after?.(f);
+  window.scrollTo(0, 0);
+  return f;
+}
+// a new region/city/attraction/route belongs to a country: pick it first when the list shows several
+const countryPick = (cid) => fld('Negara', `<select class="input" name="cid">${opts(ctList().map((c) => [c.id, c.name]), cid)}</select>`);
+const onCountry = (f, redo) => f.cid && (f.cid.onchange = () => redo(f.cid.value));
 
 function blankCustom() {
   const r = S.newId('r'); const c = S.newId('c');
-  return { id: S.newId('ct'), name: '', nameEn: '', direction: 'out', active: false, image: '', desc: '', descEn: '', ticketPrice: 7000000,
+  return { id: S.newId('ct'), name: '', nameEn: '', iso2: '', direction: 'out', active: false, image: '', desc: '', descEn: '', ticketPrice: 7000000,
     minDays: 4, maxDays: 10, minPax: 2, leadDays: 30, maxHoursDay: 8, maxSpotsDay: 4, longLegHours: 4, longLegMode: 'travel', travelDaySpots: 1, twoRegionDays: 7,
-    regions: [{ id: r, name: '', nameEn: '' }], cities: [{ id: c, regionId: r, name: '', nameEn: '', intlAirport: true, airport: '', dayPrice: 1500000 }], spots: [], legs: [] };
+    regions: [{ id: r, name: '', nameEn: '', geoCode: '' }], cities: [{ id: c, regionId: r, name: '', nameEn: '', intlAirport: true, airport: '', dayPrice: 1500000, geoId: null, lat: null, lon: null }], spots: [], legs: [] };
 }
 
-function editCustom(pane, id, redraw) {
-  const s = S.load();
-  const orig = id ? (s.custom || []).find((x) => x.id === id) : null;
-  sub(pane, orig ? orig.name : 'Negara baru');
-  const c = JSON.parse(JSON.stringify(orig || blankCustom()));
-  const NUM = new Set(['ticketPrice', 'minDays', 'maxDays', 'minPax', 'leadDays', 'maxHoursDay', 'maxSpotsDay', 'longLegHours', 'travelDaySpots', 'twoRegionDays', 'dayPrice', 'hours', 'price']);
-  // every input carries data-p="field" or data-p="list|index|field"; typing updates c, adding or removing redraws
-  const inp = (p, v, attrs = '') => `<input class="input" data-p="${p}" value="${esc(v ?? '')}" ${attrs}>`;
-  const num = (p, v, attrs = '') => `<input class="input" data-p="${p}" type="number" inputmode="decimal" value="${v ?? ''}" ${attrs}>`;
-  const cityName = (cid) => c.cities.find((x) => x.id === cid)?.name || '(tanpa nama)';
-  const citySel = (p, v) => `<select class="input" data-p="${p}">${c.cities.map((x) => `<option value="${esc(x.id)}"${x.id === v ? ' selected' : ''}>${esc(x.name || '(tanpa nama)')}</option>`).join('')}</select>`;
-  const del = (list, i) => `<button type="button" class="btn btn-line btn-sm" data-rm="${list}|${i}" aria-label="Hapus">Hapus</button>`;
-  const draw = () => {
-    pane.innerHTML = `<form class="block ct-edit" id="cf" novalidate><h2>${orig ? 'Ubah negara custom trip' : 'Negara custom trip baru'}</h2>
-      <div class="form-grid">
-        <label class="field"><span>Nama negara</span>${inp('name', c.name, 'required placeholder="Misalnya: China"')}</label>
-        <label class="field"><span>Arah perjalanan</span><select class="input" data-p="direction"><option value="out"${c.direction === 'out' ? ' selected' : ''}>${DIR_LONG.out}</option><option value="in"${c.direction === 'in' ? ' selected' : ''}>${DIR_LONG.in}</option></select></label>
-        <label class="field"><span>Perkiraan tiket pesawat pulang pergi per orang (Rp)</span>${num('ticketPrice', c.ticketPrice, 'min="0" step="50000"')}</label>
-        <label class="check-row" style="align-self:end"><input type="checkbox" data-p="active"${c.active ? ' checked' : ''}><span>Tampilkan di halaman Custom trip</span></label>
-        <label class="field full"><span>Deskripsi singkat</span><textarea class="input" data-p="desc" rows="2">${esc(c.desc)}</textarea></label>
-        <div class="field full"><span>Foto negara</span><input class="input" type="file" accept="image/*" id="img"><small class="muted">${c.image ? 'Sudah ada foto.' : 'Opsional. Pakai foto asli.'}</small>${c.image ? '<button type="button" class="btn btn-line btn-sm" id="rmimg" style="margin-top:6px">Hapus foto</button>' : ''}</div>
-        <details class="field full en-box"><summary>Teks bahasa Inggris (kosong = pakai teks Indonesia)</summary><div class="form-grid" style="margin-top:12px">
-          <label class="field"><span>Nama negara (Inggris)</span>${inp('nameEn', c.nameEn)}</label>
-          <label class="field full"><span>Deskripsi (Inggris)</span><textarea class="input" data-p="descEn" rows="2">${esc(c.descEn)}</textarea></label>
-        </div></details>
+const CT_EDIT = {
+  // country: names, ISO code (links it to the world list), direction, ticket estimate, photo, shown or not.
+  // A new country also needs its first city with an international airport, because a trip starts and ends there.
+  negara(pane, id, _x, redraw) {
+    const orig = id ? ctGet(id) : null;
+    const c = orig || blankCustom();
+    const first = c.cities[0]; const firstReg = c.regions[0];
+    const html = mtForm(orig ? `Ubah negara ${esc(c.name)}` : 'Negara baru', `
+      <div class="field full mt-geo" hidden><span>Ambil dari data dunia</span><input class="input" id="geoc" list="geoc-list" placeholder="Ketik nama negara, misalnya Jepang" autocomplete="off"><datalist id="geoc-list"></datalist><small class="muted">Mengisi nama, nama Inggris, dan kode negara${orig ? '' : ', juga ibu kota sebagai kota pertama'}.</small></div>
+      ${fld('Nama negara', inpt('name', c.name, 'required placeholder="Misalnya: China"'))}
+      ${fld('Nama (Inggris)', inpt('nameEn', c.nameEn, 'placeholder="China"'))}
+      ${fld('Kode negara (ISO)', inpt('iso2', c.iso2, 'maxlength="2" class="input mt-mono-in" placeholder="CN" autocapitalize="characters"'), 'Dua huruf. Dipakai untuk mengimpor kota dari data dunia.')}
+      ${fld('Arah perjalanan', `<select class="input" name="direction">${opts([['out', DIR_LONG.out], ['in', DIR_LONG.in]], c.direction)}</select>`)}
+      ${fld('Perkiraan tiket pesawat pulang pergi per orang (Rp)', numIn('ticketPrice', c.ticketPrice, 'min="0" step="50000"'))}
+      <label class="check-row" style="align-self:end"><input type="checkbox" name="active"${c.active ? ' checked' : ''}><span>Aktif, tampil di halaman Custom trip</span></label>
+      ${fld('Deskripsi singkat', `<textarea class="input" name="desc" rows="2">${esc(c.desc)}</textarea>`, '', true)}
+      ${fld('Deskripsi (Inggris)', `<textarea class="input" name="descEn" rows="2">${esc(c.descEn)}</textarea>`, '', true)}
+      <div class="field full"><span>Foto negara</span><input class="input" type="file" accept="image/*" id="img"><small class="muted" id="imgnote">${c.image ? 'Sudah ada foto. Pilih file lain untuk mengganti.' : 'Opsional. Pakai foto asli.'}</small></div>
+      ${orig ? '' : `<div class="field full mt-sec"><span>Kota pertama</span><small class="muted">Kota dengan bandara internasional, tempat trip dimulai dan berakhir. Kota lain ditambah sesudahnya di tab Kota.</small></div>
+      ${fld('Wilayah', inpt('r0', firstReg.name, 'required placeholder="Misalnya: Beijing dan sekitarnya"'))}
+      ${fld('Kota', inpt('c0', first.name, 'required placeholder="Misalnya: Beijing"'))}
+      ${fld('Kode bandara', inpt('a0', first.airport, 'maxlength="3" class="input mt-mono-in" placeholder="PEK" autocapitalize="characters"'))}
+      ${fld('Harga per hari per orang (Rp)', numIn('p0', first.dayPrice, 'min="0" step="50000"'), 'Hotel, pemandu, dan kendaraan.')}`}`,
+    { del: orig ? 'Hapus negara' : '' });
+    showForm(pane, orig ? c.name : 'Negara baru', html, {
+      redraw,
+      del: async () => {
+        if (!(await ask(`Hapus ${c.name} dari custom trip? Semua wilayah, kota, tempat wisata, dan rutenya ikut terhapus. Pesanan yang sudah masuk tetap tersimpan.`, 'Hapus negara'))) return;
+        if (await send(() => S.deleteCustom(c.id))) { toast('Negara dihapus.'); redraw(); }
+      },
+      save: (f) => {
+        const v = Object.fromEntries(new FormData(f));
+        Object.assign(c, { name: v.name.trim(), nameEn: v.nameEn.trim(), iso2: v.iso2.trim().toUpperCase(), direction: v.direction, ticketPrice: nOr(v.ticketPrice, 0),
+          active: !!v.active, desc: v.desc, descEn: v.descEn });
+        if (!c.name) return toast('Isi nama negara dulu.'), false;
+        if (c.iso2 && !/^[A-Z]{2}$/.test(c.iso2)) return toast('Kode negara harus 2 huruf, misalnya CN.'), false;
+        if (!orig) {
+          Object.assign(firstReg, { name: v.r0.trim() });
+          Object.assign(first, { name: v.c0.trim(), airport: v.a0.trim().toUpperCase(), dayPrice: nOr(v.p0, 0), intlAirport: true });
+          if (!firstReg.name || !first.name) return toast('Isi wilayah dan kota pertama dulu.'), false;
+        }
+        return S.saveCustom(c);
+      },
+      after: async (f) => {
+        $('#img', f).onchange = async (e) => {
+          const file = e.target.files[0]; if (!file) return;
+          if (await send(async () => { c.image = await S.uploadImage(await shrink(file)); })) $('#imgnote', f).textContent = 'Foto baru siap. Jangan lupa simpan.';
+        };
+        const g = await geoList();
+        if (!g.ready || !f.isConnected) return;
+        $('.mt-geo', f).hidden = false;
+        $('#geoc-list', f).innerHTML = g.countries.map((x) => `<option value="${esc(x.nameId)}">${esc(x.name)} · ${x.iso2}</option>`).join('');
+        $('#geoc', f).onchange = async (e) => {
+          const x = g.countries.find((y) => y.nameId === e.target.value || y.name === e.target.value);
+          if (!x) return;
+          f.name.value = x.nameId; f.nameEn.value = x.name; f.iso2.value = x.iso2;
+          if (orig || !x.capital) return;
+          // the capital as the first city, with its province and airport when the world list knows them
+          try {
+            const cap = (await S.geoCities(x.iso2, { q: x.capital, limit: 5 })).cities.find((y) => y.name === x.capital || y.ascii === x.capital);
+            f.c0.value = x.capital;
+            if (cap) {
+              f.r0.value = cap.regionName || x.capital; f.a0.value = cap.airport;
+              Object.assign(first, { geoId: cap.geoId, lat: cap.lat, lon: cap.lon, nameEn: cap.ascii }); firstReg.geoCode = cap.region;
+            }
+          } catch (err) { /* the owner can still type the city */ }
+        };
+      },
+    });
+  },
 
-        <div class="field full"><span>Aturan</span><small class="muted">Angka ini menjaga supaya customer tidak memilih tempat yang terlalu jauh di hari yang sama.</small></div>
-        <label class="field"><span>Lama trip minimal (hari)</span>${num('minDays', c.minDays, 'min="1" max="30"')}</label>
-        <label class="field"><span>Lama trip maksimal (hari)</span>${num('maxDays', c.maxDays, 'min="1" max="30"')}</label>
-        <label class="field"><span>Minimal orang</span>${num('minPax', c.minPax, 'min="1" max="60"')}</label>
-        <label class="field"><span>Pesan paling lambat (hari sebelum berangkat)</span>${num('leadDays', c.leadDays, 'min="0" max="365"')}</label>
-        <label class="field"><span>Maksimal jam per hari</span>${num('maxHoursDay', c.maxHoursDay, 'min="1" max="16" step="0.5"')}<small class="muted">Waktu di tempat wisata ditambah waktu pindah kota.</small></label>
-        <label class="field"><span>Maksimal tempat wisata per hari</span>${num('maxSpotsDay', c.maxSpotsDay, 'min="1" max="10"')}</label>
-        <label class="field"><span>Perjalanan dianggap jauh di atas (jam)</span>${num('longLegHours', c.longLegHours, 'min="0.5" max="24" step="0.5"')}</label>
-        <label class="field"><span>Kalau perjalanan jauh</span><select class="input" data-p="longLegMode"><option value="travel"${c.longLegMode === 'travel' ? ' selected' : ''}>Jadi hari perjalanan</option><option value="block"${c.longLegMode === 'block' ? ' selected' : ''}>Tidak boleh disambung</option></select></label>
-        <label class="field"><span>Tempat wisata di hari perjalanan</span>${num('travelDaySpots', c.travelDaySpots, 'min="0" max="10"')}</label>
-        <label class="field"><span>Boleh dua wilayah mulai (hari)</span>${num('twoRegionDays', c.twoRegionDays, 'min="0" max="30"')}<small class="muted">0 = selalu satu wilayah.</small></label>
-
-        <div class="field full"><span>Wilayah (${c.regions.length})</span><small class="muted">Kota yang berdekatan dikelompokkan dalam satu wilayah. Satu trip hanya di satu wilayah, kecuali trip panjang di atas.</small></div>
-        <div class="full ct-erows">${c.regions.map((r, i) => `<div class="ct-erow ct-erow-r"><label class="field"><span>Nama wilayah</span>${inp(`regions|${i}|name`, r.name, 'placeholder="Misalnya: Beijing dan sekitarnya"')}</label><label class="field"><span>Nama (Inggris)</span>${inp(`regions|${i}|nameEn`, r.nameEn)}</label>${del('regions', i)}</div>`).join('')}
-          <button type="button" class="btn btn-line btn-sm" data-add="regions">Tambah wilayah</button></div>
-
-        <div class="field full"><span>Kota (${c.cities.length})</span><small class="muted">Harga per hari mencakup hotel, pemandu, dan kendaraan per orang. Hari pertama dan terakhir harus di kota dengan bandara internasional.</small></div>
-        <div class="full ct-erows">${c.cities.map((x, i) => `<div class="ct-erow ct-erow-c"><label class="field"><span>Nama kota</span>${inp(`cities|${i}|name`, x.name)}</label><label class="field"><span>Nama (Inggris)</span>${inp(`cities|${i}|nameEn`, x.nameEn)}</label>
-            <label class="field"><span>Wilayah</span><select class="input" data-p="cities|${i}|regionId">${c.regions.map((r) => `<option value="${esc(r.id)}"${r.id === x.regionId ? ' selected' : ''}>${esc(r.name || '(tanpa nama)')}</option>`).join('')}</select></label>
-            <label class="field"><span>Harga per hari (Rp)</span>${num(`cities|${i}|dayPrice`, x.dayPrice, 'min="0" step="50000"')}</label>
-            <label class="field"><span>Kode bandara</span>${inp(`cities|${i}|airport`, x.airport, 'maxlength="3" placeholder="PEK" autocapitalize="characters"')}</label>
-            <label class="check-row"><input type="checkbox" data-p="cities|${i}|intlAirport"${x.intlAirport ? ' checked' : ''}><span>Bandara internasional</span></label>${del('cities', i)}</div>`).join('')}
-          <button type="button" class="btn btn-line btn-sm" data-add="cities"${c.regions.length ? '' : ' disabled'}>Tambah kota</button></div>
-
-        <div class="field full"><span>Tempat wisata (${c.spots.length})</span><small class="muted">Lama kunjungan dipakai untuk menghitung apakah satu hari masih cukup. Harga tiket per orang, 0 kalau gratis.</small></div>
-        <div class="full ct-erows">${c.spots.map((x, i) => `<div class="ct-erow ct-erow-s"><label class="field"><span>Nama tempat</span>${inp(`spots|${i}|name`, x.name)}</label><label class="field"><span>Nama (Inggris)</span>${inp(`spots|${i}|nameEn`, x.nameEn)}</label>
-            <label class="field"><span>Kota</span>${citySel(`spots|${i}|cityId`, x.cityId)}</label>
-            <label class="field"><span>Lama (jam)</span>${num(`spots|${i}|hours`, x.hours, 'min="0.5" max="16" step="0.5"')}</label>
-            <label class="field"><span>Tiket (Rp)</span>${num(`spots|${i}|price`, x.price, 'min="0" step="10000"')}</label>${del('spots', i)}</div>`).join('')}
-          <button type="button" class="btn btn-line btn-sm" data-add="spots"${c.cities.length ? '' : ' disabled'}>Tambah tempat wisata</button></div>
-
-        <div class="field full"><span>Waktu tempuh antar kota (${c.legs.length})</span><small class="muted">Hanya kota yang punya rute di sini yang bisa disambung di hari berikutnya. Contoh: Beijing ke Shanghai, kereta cepat, 4,5 jam. Harga per orang.</small></div>
-        <div class="full ct-erows">${c.legs.map((l, i) => `<div class="ct-erow ct-erow-l"><label class="field"><span>Dari</span>${citySel(`legs|${i}|a`, l.a)}</label><label class="field"><span>Ke</span>${citySel(`legs|${i}|b`, l.b)}</label>
-            <label class="field"><span>Jam</span>${num(`legs|${i}|hours`, l.hours, 'min="0.1" max="48" step="0.5"')}</label>
-            <label class="field"><span>Harga (Rp)</span>${num(`legs|${i}|price`, l.price, 'min="0" step="10000"')}</label>
-            <label class="field"><span>Moda</span>${inp(`legs|${i}|mode`, l.mode, 'placeholder="kereta cepat"')}</label>
-            <label class="field"><span>Moda (Inggris)</span>${inp(`legs|${i}|modeEn`, l.modeEn, 'placeholder="high-speed train"')}</label>${del('legs', i)}</div>`).join('')}
-          <button type="button" class="btn btn-line btn-sm" data-add="legs"${c.cities.length > 1 ? '' : ' disabled'}>Tambah waktu tempuh</button></div>
-      </div>
-      <div style="display:flex;gap:10px;margin-top:14px;flex-wrap:wrap"><button class="btn btn-sun">Simpan negara</button><button class="btn btn-line" type="button" id="cancel">Batal</button></div></form>`;
-    const f = $('#cf', pane);
-    const set = (el) => {
-      const parts = el.dataset.p.split('|');
-      const key = parts[parts.length - 1];
-      const target = parts.length === 3 ? c[parts[0]][Number(parts[1])] : c;
-      target[key] = el.type === 'checkbox' ? el.checked : NUM.has(key) ? (el.value === '' ? '' : Number(el.value)) : (key === 'airport' ? el.value.trim().toUpperCase() : el.value);
+  // region: a group of nearby cities; may be linked to a province of the world list
+  wilayah(pane, cid, rid, redraw) {
+    const draw = (cid) => {
+      const c = ctGet(cid);
+      const orig = rid ? regionOf(c, rid) : null;
+      const r = orig || { id: S.newId('r'), name: '', nameEn: '', geoCode: '' };
+      const html = mtForm(orig ? `Ubah wilayah ${esc(r.name)}` : 'Wilayah baru', `
+        ${orig ? fld('Negara', `<input class="input" value="${esc(c.name)}" disabled>`) : countryPick(cid)}
+        <label class="field mt-geo" hidden><span>Provinsi di data dunia</span><select class="input" name="geoCode"><option value="">Tidak dihubungkan</option></select><small class="muted">Kota yang diimpor dari provinsi ini masuk ke wilayah ini.</small></label>
+        ${fld('Nama wilayah', inpt('name', r.name, 'required placeholder="Misalnya: Beijing dan sekitarnya"'))}
+        ${fld('Nama (Inggris)', inpt('nameEn', r.nameEn))}`, { del: orig ? 'Hapus wilayah' : '' });
+      showForm(pane, orig ? r.name : 'Wilayah baru', html, {
+        redraw,
+        del: async () => {
+          if (c.cities.some((y) => y.regionId === r.id)) return toast('Wilayah ini masih punya kota. Pindahkan atau hapus kotanya dulu.');
+          if (!(await ask(`Hapus wilayah ${r.name}?`, 'Hapus wilayah'))) return;
+          c.regions = c.regions.filter((y) => y.id !== r.id);
+          if (await send(() => S.saveCustom(c))) { toast('Wilayah dihapus.'); redraw(); }
+        },
+        save: (f) => {
+          const v = Object.fromEntries(new FormData(f));
+          Object.assign(r, { name: v.name.trim(), nameEn: v.nameEn.trim(), geoCode: v.geoCode || '' });
+          if (!r.name) return toast('Isi nama wilayah dulu.'), false;
+          if (!orig) c.regions.push(r);
+          return S.saveCustom(c);
+        },
+        after: async (f) => {
+          onCountry(f, draw);
+          if (!c.iso2 || !(await geoList()).ready) return;
+          try {
+            const list = (await S.geoRegions(c.iso2)).regions;
+            if (!f.isConnected) return;
+            f.geoCode.innerHTML = '<option value="">Tidak dihubungkan</option>' + opts(list.map((x) => [x.code, `${x.name} (${x.cities} kota)`]), r.geoCode);
+            $('.mt-geo', f).hidden = false;
+            f.geoCode.onchange = () => { if (!f.name.value.trim() && f.geoCode.value) f.name.value = list.find((x) => x.code === f.geoCode.value)?.name || ''; };
+          } catch (e) { /* stays manual */ }
+        },
+      });
     };
-    f.addEventListener('input', (e) => { if (e.target.dataset.p) set(e.target); });
-    f.addEventListener('change', (e) => { if (e.target.dataset.p) set(e.target); });
-    // a renamed region or city shows up in the lists below once it loses focus
-    f.addEventListener('focusout', (e) => { const p = e.target.dataset?.p || ''; if (/^(regions|cities)\|\d+\|name$/.test(p)) { const y = scrollY; draw(); window.scrollTo(0, y); } });
-    $$('[data-add]', f).forEach((b) => (b.onclick = () => {
-      const k = b.dataset.add;
-      if (k === 'regions') c.regions.push({ id: S.newId('r'), name: '', nameEn: '' });
-      if (k === 'cities') c.cities.push({ id: S.newId('c'), regionId: c.regions[c.regions.length - 1].id, name: '', nameEn: '', intlAirport: false, airport: '', dayPrice: c.cities[c.cities.length - 1]?.dayPrice ?? 1500000 });
-      if (k === 'spots') c.spots.push({ id: S.newId('s'), cityId: c.spots[c.spots.length - 1]?.cityId || c.cities[0].id, name: '', nameEn: '', hours: 2, price: 0 });
-      if (k === 'legs') c.legs.push({ a: c.cities[0].id, b: c.cities[1].id, hours: 2, price: 0, mode: '', modeEn: '' });
-      draw();
-      const rows = $$(`[data-p^="${k}|"]`, pane); rows.length && rows[rows.length - 1].closest('.ct-erow').querySelector('input')?.focus();
-    }));
-    $$('[data-rm]', f).forEach((b) => (b.onclick = async () => {
-      const [k, i] = b.dataset.rm.split('|'); const x = c[k][Number(i)];
-      if (k === 'regions' && c.cities.some((y) => y.regionId === x.id)) return toast('Wilayah ini masih punya kota. Pindahkan atau hapus kotanya dulu.');
-      if (k === 'cities') {
-        const n = c.spots.filter((y) => y.cityId === x.id).length + c.legs.filter((y) => y.a === x.id || y.b === x.id).length;
-        if (n && !(await ask(`Hapus ${x.name || 'kota ini'}? ${n} tempat wisata dan waktu tempuhnya ikut terhapus.`, 'Hapus kota'))) return;
-        c.spots = c.spots.filter((y) => y.cityId !== x.id); c.legs = c.legs.filter((y) => y.a !== x.id && y.b !== x.id);
-      }
-      c[k].splice(Number(i), 1); draw();
-    }));
-    $('#img', f).onchange = async (e) => { const file = e.target.files[0]; if (!file) return; if (await send(async () => { c.image = await S.uploadImage(await shrink(file)); })) draw(); };
-    $('#rmimg', f) && ($('#rmimg', f).onclick = () => { c.image = ''; draw(); });
-    $('#cancel', f).onclick = redraw;
-    f.onsubmit = async (e) => {
-      e.preventDefault();
-      if (!c.name.trim()) return toast('Isi nama negara dulu.');
-      const unnamed = c.cities.find((x) => !x.name.trim()) || c.spots.find((x) => !x.name.trim()) || c.regions.find((x) => !x.name.trim());
-      if (unnamed) return toast('Ada wilayah, kota, atau tempat wisata yang belum diberi nama.');
-      if (c.legs.some((l) => l.a === l.b)) return toast('Waktu tempuh: kota asal dan tujuan harus berbeda.');
-      if (await submitting(f, () => S.saveCustom(c))) { toast(`${c.name} tersimpan.`); redraw(); }
+    draw(cid);
+  },
+
+  // city: region, airport, price per day; search the world list to fill name, airport code and coordinates
+  kota(pane, cid, id, redraw) {
+    const draw = (cid) => {
+      const c = ctGet(cid);
+      const orig = id ? cityOf(c, id) : null;
+      const x = orig || { id: S.newId('c'), regionId: c.regions[0]?.id || '', name: '', nameEn: '', intlAirport: false, airport: '', dayPrice: c.cities[c.cities.length - 1]?.dayPrice ?? 1500000, geoId: null, lat: null, lon: null };
+      let newRegion = null; // {code, name} when a picked city's province has no region yet
+      const regionOpts = () => opts(c.regions.map((r) => [r.id, r.name]), x.regionId) + (newRegion ? `<option value="__new" selected>Wilayah baru: ${esc(newRegion.name)}</option>` : '');
+      const html = mtForm(orig ? `Ubah kota ${esc(x.name)}` : 'Kota baru', `
+        ${orig ? fld('Negara', `<input class="input" value="${esc(c.name)}" disabled>`) : countryPick(cid)}
+        <div class="field full mt-geo" hidden><span>Cari di data dunia</span><input class="input" type="search" id="geoq" placeholder="Ketik nama kota" autocomplete="off"><div class="mt-picks" id="geor"></div></div>
+        ${fld('Nama kota', inpt('name', x.name, 'required'))}
+        ${fld('Nama (Inggris)', inpt('nameEn', x.nameEn))}
+        ${fld('Wilayah', `<select class="input" name="regionId">${regionOpts()}</select>`)}
+        ${fld('Harga per hari per orang (Rp)', numIn('dayPrice', x.dayPrice, 'min="0" step="50000"'), 'Hotel, pemandu, dan kendaraan.')}
+        ${fld('Kode bandara', inpt('airport', x.airport, 'maxlength="3" class="input mt-mono-in" placeholder="PEK" autocapitalize="characters"'))}
+        <label class="check-row" style="align-self:end"><input type="checkbox" name="intlAirport"${x.intlAirport ? ' checked' : ''}><span>Bandara internasional (trip boleh mulai dan selesai di sini)</span></label>
+        ${fld('Lintang', numIn('lat', x.lat ?? '', 'step="any" min="-90" max="90" class="input mt-mono-in"'), 'Terisi otomatis dari data dunia. Dipakai untuk menghitung jarak antar kota.')}
+        ${fld('Bujur', numIn('lon', x.lon ?? '', 'step="any" min="-180" max="180" class="input mt-mono-in"'))}`, { del: orig ? 'Hapus kota' : '' });
+      showForm(pane, orig ? x.name : 'Kota baru', html, {
+        redraw,
+        del: async () => {
+          const n = c.spots.filter((y) => y.cityId === x.id).length + c.legs.filter((y) => y.a === x.id || y.b === x.id).length;
+          if (!(await ask(`Hapus ${x.name}?${n ? ` ${n} tempat wisata dan rutenya ikut terhapus.` : ''}`, 'Hapus kota'))) return;
+          c.cities = c.cities.filter((y) => y.id !== x.id); c.spots = c.spots.filter((y) => y.cityId !== x.id); c.legs = c.legs.filter((y) => y.a !== x.id && y.b !== x.id);
+          if (await send(() => S.saveCustom(c))) { toast('Kota dihapus.'); redraw(); }
+        },
+        save: (f) => {
+          const v = Object.fromEntries(new FormData(f));
+          Object.assign(x, { name: v.name.trim(), nameEn: v.nameEn.trim(), dayPrice: nOr(v.dayPrice, 0), airport: v.airport.trim().toUpperCase(), intlAirport: !!v.intlAirport,
+            lat: v.lat === '' ? null : Number(v.lat), lon: v.lon === '' ? null : Number(v.lon) });
+          if (!x.name) return toast('Isi nama kota dulu.'), false;
+          if (x.airport && !/^[A-Z]{3}$/.test(x.airport)) return toast('Kode bandara harus 3 huruf, misalnya PEK.'), false;
+          if (v.regionId === '__new' && newRegion) {
+            const r = { id: S.newId('r'), name: newRegion.name, nameEn: '', geoCode: newRegion.code };
+            c.regions.push(r); x.regionId = r.id;
+          } else x.regionId = v.regionId;
+          if (!x.regionId) return toast('Pilih wilayahnya dulu, atau tambah wilayah di tab Wilayah.'), false;
+          if (!orig) c.cities.push(x);
+          return S.saveCustom(c);
+        },
+        after: async (f) => {
+          onCountry(f, draw);
+          if (!c.iso2 || !(await geoList()).ready || !f.isConnected) return;
+          $('.mt-geo', f).hidden = false;
+          let timer; let found = [];
+          const show = () => {
+            $('#geor', f).innerHTML = found.map((g, i) => `<button type="button" class="mt-pick" data-g="${i}"><strong>${esc(g.name)}</strong><span>${esc(g.regionName || '-')} · ${g.population.toLocaleString('id-ID')} penduduk${g.airport ? ` · <code class="mt-mono">${esc(g.airport)}</code>` : ''}</span></button>`).join('')
+              || '<p class="muted" style="margin:6px 0 0">Tidak ketemu. Isi manual saja.</p>';
+            $$('[data-g]', f).forEach((b) => (b.onclick = () => {
+              const g = found[Number(b.dataset.g)];
+              f.name.value = g.name; f.nameEn.value = g.ascii !== g.name ? g.ascii : ''; f.lat.value = g.lat; f.lon.value = g.lon;
+              if (g.airport) { f.airport.value = g.airport; f.intlAirport.checked = g.airportBig; }
+              x.geoId = g.geoId;
+              const r = c.regions.find((y) => (g.region && y.geoCode === g.region) || y.name.toLowerCase() === g.regionName.toLowerCase());
+              newRegion = r || !g.regionName ? null : { code: g.region, name: g.regionName };
+              if (r) x.regionId = r.id;
+              f.regionId.innerHTML = regionOpts();
+              $('#geor', f).innerHTML = `<p class="muted" style="margin:6px 0 0">Terisi dari ${esc(g.name)}. Cek kode bandara dan centang internasional sebelum simpan.</p>`;
+            }));
+          };
+          $('#geoq', f).oninput = (e) => {
+            clearTimeout(timer);
+            const q = e.target.value.trim();
+            if (q.length < 2) { $('#geor', f).innerHTML = ''; return; }
+            timer = setTimeout(async () => { try { found = (await S.geoCities(c.iso2, { q, limit: 8 })).cities; if (f.isConnected) show(); } catch (err) { toast(err.message); } }, 250);
+          };
+        },
+      });
     };
+    draw(cid);
+  },
+
+  // attraction: city, visit length, ticket
+  wisata(pane, cid, id, redraw) {
+    const draw = (cid) => {
+      const c = ctGet(cid);
+      const orig = id ? c.spots.find((y) => y.id === id) : null;
+      const x = orig || { id: S.newId('s'), cityId: c.spots[c.spots.length - 1]?.cityId || c.cities[0]?.id || '', name: '', nameEn: '', hours: 2, price: 0 };
+      const html = mtForm(orig ? `Ubah tempat wisata ${esc(x.name)}` : 'Tempat wisata baru', `
+        ${orig ? fld('Negara', `<input class="input" value="${esc(c.name)}" disabled>`) : countryPick(cid)}
+        ${fld('Kota', `<select class="input" name="cityId">${opts(c.cities.map((y) => [y.id, `${y.name} · ${regionOf(c, y.regionId)?.name || ''}`]), x.cityId)}</select>`)}
+        ${fld('Nama tempat', inpt('name', x.name, 'required placeholder="Misalnya: Tembok Besar Mutianyu"'))}
+        ${fld('Nama (Inggris)', inpt('nameEn', x.nameEn))}
+        ${fld('Lama kunjungan (jam)', numIn('hours', x.hours, 'min="0.5" max="16" step="0.5"'))}
+        ${fld('Tiket per orang (Rp)', numIn('price', x.price, 'min="0" step="10000"'), '0 kalau gratis.')}`, { del: orig ? 'Hapus tempat wisata' : '' });
+      showForm(pane, orig ? x.name : 'Tempat wisata baru', html, {
+        redraw,
+        del: async () => {
+          if (!(await ask(`Hapus ${x.name}?`, 'Hapus'))) return;
+          c.spots = c.spots.filter((y) => y.id !== x.id);
+          if (await send(() => S.saveCustom(c))) { toast('Tempat wisata dihapus.'); redraw(); }
+        },
+        save: (f) => {
+          const v = Object.fromEntries(new FormData(f));
+          Object.assign(x, { cityId: v.cityId, name: v.name.trim(), nameEn: v.nameEn.trim(), hours: nOr(v.hours, 0), price: nOr(v.price, 0) });
+          if (!x.name || !x.cityId) return toast('Isi nama tempat dan kotanya dulu.'), false;
+          if (!orig) c.spots.push(x);
+          return S.saveCustom(c);
+        },
+        after: (f) => onCountry(f, draw),
+      });
+    };
+    draw(cid);
+  },
+
+  // route between two cities: hours, price, mode; shows the straight-line distance when both cities have coordinates
+  rute(pane, cid, idx, redraw) {
+    const draw = (cid) => {
+      const c = ctGet(cid);
+      const orig = idx != null ? c.legs[Number(idx)] : null;
+      const l = orig || { a: c.cities[0]?.id, b: c.cities[1]?.id, hours: 2, price: 0, mode: '', modeEn: '' };
+      const cityOpts = (v) => opts(c.cities.map((y) => [y.id, y.name]), v);
+      const html = mtForm(orig ? 'Ubah rute antar kota' : 'Rute antar kota baru', `
+        ${orig ? fld('Negara', `<input class="input" value="${esc(c.name)}" disabled>`) : countryPick(cid)}
+        <span></span>
+        ${fld('Dari', `<select class="input" name="a">${cityOpts(l.a)}</select>`)}
+        ${fld('Ke', `<select class="input" name="b">${cityOpts(l.b)}</select>`)}
+        <p class="note full mt-dist" hidden></p>
+        ${fld('Waktu tempuh (jam)', numIn('hours', l.hours, 'min="0.1" max="48" step="0.5"'))}
+        ${fld('Harga per orang (Rp)', numIn('price', l.price, 'min="0" step="10000"'))}
+        ${fld('Moda', inpt('mode', l.mode, 'placeholder="kereta cepat"'))}
+        ${fld('Moda (Inggris)', inpt('modeEn', l.modeEn, 'placeholder="high-speed train"'))}`, { del: orig ? 'Hapus rute' : '' });
+      showForm(pane, orig ? 'Rute' : 'Rute baru', html, {
+        redraw,
+        del: async () => {
+          if (!(await ask('Hapus rute ini? Dua kota ini tidak bisa lagi disambung di hari berikutnya.', 'Hapus rute'))) return;
+          c.legs.splice(Number(idx), 1);
+          if (await send(() => S.saveCustom(c))) { toast('Rute dihapus.'); redraw(); }
+        },
+        save: (f) => {
+          const v = Object.fromEntries(new FormData(f));
+          Object.assign(l, { a: v.a, b: v.b, hours: nOr(v.hours, 0), price: nOr(v.price, 0), mode: v.mode.trim(), modeEn: v.modeEn.trim() });
+          if (!l.a || !l.b || l.a === l.b) return toast('Pilih dua kota yang berbeda.'), false;
+          if (c.legs.some((y) => y !== l && ((y.a === l.a && y.b === l.b) || (y.a === l.b && y.b === l.a)))) return toast('Rute dua kota ini sudah ada. Ubah yang itu saja.'), false;
+          if (!orig) c.legs.push(l);
+          return S.saveCustom(c);
+        },
+        after: (f) => {
+          onCountry(f, draw);
+          const hint = () => {
+            const d = km(cityOf(c, f.a.value), cityOf(c, f.b.value)); const h = Number(f.hours.value);
+            const el = $('.mt-dist', f); el.hidden = d == null || f.a.value === f.b.value;
+            if (!el.hidden) el.textContent = `Jarak garis lurus sekitar ${d.toLocaleString('id-ID')} km. Jalan darat biasanya lebih jauh.` + (h > c.longLegHours ? ` Lebih dari ${hrs(c.longLegHours)} jam, jadi ${c.longLegMode === 'block' ? 'dua kota ini tidak bisa disambung' : 'hari itu jadi hari perjalanan'} (Aturan trip).` : '');
+          };
+          f.a.onchange = f.b.onchange = f.hours.oninput = hint; hint();
+        },
+      });
+    };
+    draw(cid);
+  },
+
+  // limits of a trip in one country
+  aturan(pane, cid, _x, redraw) {
+    const c = ctGet(cid);
+    const html = mtForm(`Aturan trip ${esc(c.name)}`, `
+      ${fld('Lama trip minimal (hari)', numIn('minDays', c.minDays, 'min="1" max="30"'))}
+      ${fld('Lama trip maksimal (hari)', numIn('maxDays', c.maxDays, 'min="1" max="30"'))}
+      ${fld('Minimal orang', numIn('minPax', c.minPax, 'min="1" max="60"'))}
+      ${fld('Pesan paling lambat (hari sebelum berangkat)', numIn('leadDays', c.leadDays, 'min="0" max="365"'))}
+      ${fld('Maksimal jam per hari', numIn('maxHoursDay', c.maxHoursDay, 'min="1" max="16" step="0.5"'), 'Waktu di tempat wisata ditambah waktu pindah kota.')}
+      ${fld('Maksimal tempat wisata per hari', numIn('maxSpotsDay', c.maxSpotsDay, 'min="1" max="10"'))}
+      ${fld('Perjalanan dianggap jauh di atas (jam)', numIn('longLegHours', c.longLegHours, 'min="0.5" max="24" step="0.5"'))}
+      ${fld('Kalau perjalanan jauh', `<select class="input" name="longLegMode">${opts([['travel', 'Jadi hari perjalanan'], ['block', 'Tidak boleh disambung']], c.longLegMode)}</select>`)}
+      ${fld('Tempat wisata di hari perjalanan', numIn('travelDaySpots', c.travelDaySpots, 'min="0" max="10"'))}
+      ${fld('Boleh dua wilayah mulai (hari)', numIn('twoRegionDays', c.twoRegionDays, 'min="0" max="30"'), '0 = selalu satu wilayah.')}`);
+    showForm(pane, `Aturan ${c.name}`, html, {
+      redraw,
+      save: (f) => {
+        const v = Object.fromEntries(new FormData(f));
+        for (const k of ['minDays', 'maxDays', 'minPax', 'leadDays', 'maxHoursDay', 'maxSpotsDay', 'longLegHours', 'travelDaySpots', 'twoRegionDays']) c[k] = nOr(v[k], c[k]);
+        c.longLegMode = v.longLegMode;
+        return S.saveCustom(c);
+      },
+    });
+  },
+};
+
+// Import many cities of one country from the world list at once: biggest first, filter by province or name, tick the
+// ones to add. Each city goes into the region linked to its province (made when missing), or into one chosen region.
+async function importCities(pane, cid, redraw) {
+  sub(pane, 'Impor kota');
+  const g = await geoList();
+  const withIso = ctList().filter((c) => c.iso2);
+  const body = (inner) => `<div class="mt-card mt-form"><div class="mt-form-head"><h2>Impor kota dari data dunia</h2></div><div class="mt-form-body">${inner}</div></div>`;
+  if (!g.ready) { pane.innerHTML = body(`<p>${GEO_EMPTY}</p>`); return; }
+  if (!withIso.length) { pane.innerHTML = body('<p>Isi dulu kode negara (ISO, dua huruf) di tab Negara, supaya kotanya bisa dicari.</p>'); return; }
+  if (!withIso.some((c) => c.id === cid)) cid = withIso[0].id;
+  const st = { q: '', region: '', offset: 0, rows: [], total: 0, picked: new Map() };
+  const c = ctGet(cid);
+  const have = new Set(c.cities.map((x) => x.geoId).filter(Boolean));
+  const haveName = new Set(c.cities.map((x) => x.name.toLowerCase()));
+  pane.innerHTML = `<div class="mt-tools"><div class="mt-tools-r" style="margin-left:0">
+      <select class="input" id="imc" aria-label="Negara">${opts(withIso.map((x) => [x.id, `${x.name} (${x.iso2})`]), cid)}</select>
+      <select class="input" id="imr" aria-label="Provinsi"><option value="">Semua provinsi</option></select>
+      <input class="input" type="search" id="imq" placeholder="Cari nama kota" aria-label="Cari nama kota"></div></div>
+    <div id="imt"></div>
+    <div class="mt-more"><button type="button" class="btn btn-line btn-sm" id="immore" hidden>Muat lebih banyak</button></div>
+    <form class="mt-card mt-form" id="imf" novalidate><div class="mt-form-body"><div class="form-grid">
+      ${fld('Harga per hari per orang untuk kota baru (Rp)', numIn('dayPrice', c.cities[c.cities.length - 1]?.dayPrice ?? 1500000, 'min="0" step="50000"'), 'Bisa diubah per kota sesudahnya.')}
+      ${fld('Masukkan ke wilayah', `<select class="input" name="into"><option value="">Ikuti provinsinya (wilayah baru dibuat kalau belum ada)</option>${opts(c.regions.map((r) => [r.id, r.name]), '')}</select>`)}
+    </div><p class="mt-help">${esc(g.credit)} Kode bandara dan tanda internasional hanya saran, cek lagi sebelum kota dipakai sebagai awal atau akhir trip.</p></div>
+    <div class="mt-form-foot"><span class="muted" id="imn">Belum ada kota dipilih.</span><span class="mt-form-btns"><button type="button" class="btn btn-line" data-cancel>Batal</button><button class="btn btn-sun" disabled>Impor kota</button></span></div></form>`;
+  const f = $('#imf', pane);
+  $('[data-cancel]', f).onclick = redraw;
+  $('#imc', pane).onchange = (e) => { ctView.country = e.target.value; importCities(pane, e.target.value, redraw); };
+  const count = () => {
+    const n = st.picked.size;
+    $('#imn', pane).textContent = n ? `${n} kota dipilih.` : 'Belum ada kota dipilih.';
+    $('button:not([type="button"])', f).disabled = !n;
+    $('button:not([type="button"])', f).textContent = n ? `Impor ${n} kota` : 'Impor kota';
   };
-  draw();
+  const table = () => {
+    $('#imt', pane).innerHTML = mt.table([{ t: '' }, { t: 'Kota' }, { t: 'Provinsi' }, { t: 'Penduduk', r: 1 }, { t: 'Bandara' }, { t: 'Status' }],
+      st.rows.map((x) => {
+        const inList = have.has(x.geoId) || haveName.has(x.name.toLowerCase());
+        return `<tr><td><input type="checkbox" data-pick="${x.geoId}"${st.picked.has(x.geoId) ? ' checked' : ''}${inList ? ' disabled' : ''} aria-label="Pilih ${esc(x.name)}"></td>${mt.name(x.name, x.ascii !== x.name ? x.ascii : '')}${mt.text(x.regionName)}
+          ${mt.num(x.population.toLocaleString('id-ID'))}${mt.two(x.airport ? (x.airportBig ? 'Bandara besar' : 'Bandara kecil') : 'Tidak ada', x.airport)}${mt.pill(!inList, 'Baru', 'Sudah ada')}</tr>`;
+      }), 'Tidak ada kota yang cocok.', `${st.total.toLocaleString('id-ID')} kota cocok, diurutkan dari penduduk terbanyak.`);
+    $$('[data-pick]', pane).forEach((b) => (b.onchange = () => {
+      const x = st.rows.find((y) => y.geoId === Number(b.dataset.pick));
+      if (b.checked) st.picked.set(x.geoId, x); else st.picked.delete(x.geoId);
+      count();
+    }));
+    $('#immore', pane).hidden = st.rows.length >= st.total;
+  };
+  const load = async (more) => {
+    st.offset = more ? st.rows.length : 0;
+    try {
+      const r = await S.geoCities(c.iso2, { q: st.q, region: st.region, limit: 50, offset: st.offset });
+      st.rows = more ? st.rows.concat(r.cities) : r.cities; st.total = r.total;
+      if (pane.isConnected) table();
+    } catch (e) { toast(e.message); }
+  };
+  let timer;
+  $('#imq', pane).oninput = (e) => { clearTimeout(timer); timer = setTimeout(() => { st.q = e.target.value.trim(); load(false); }, 250); };
+  $('#imr', pane).onchange = (e) => { st.region = e.target.value; load(false); };
+  $('#immore', pane).onclick = () => load(true);
+  S.geoRegions(c.iso2).then((r) => { $('#imr', pane).innerHTML = '<option value="">Semua provinsi</option>' + opts(r.regions.map((x) => [x.code, `${x.name} (${x.cities})`]), ''); }).catch(() => {});
+  f.onsubmit = async (e) => {
+    e.preventDefault();
+    const v = Object.fromEntries(new FormData(f));
+    const price = nOr(v.dayPrice, 0);
+    for (const x of st.picked.values()) {
+      let regionId = v.into;
+      if (!regionId) {
+        let r = c.regions.find((y) => (x.region && y.geoCode === x.region) || y.name.toLowerCase() === (x.regionName || '').toLowerCase());
+        if (!r) { r = { id: S.newId('r'), name: x.regionName || c.name, nameEn: '', geoCode: x.region || '' }; c.regions.push(r); }
+        regionId = r.id;
+      }
+      c.cities.push({ id: S.newId('c'), regionId, name: x.name, nameEn: x.ascii !== x.name ? x.ascii : '', intlAirport: !!x.airportBig, airport: x.airport || '', dayPrice: price, geoId: x.geoId, lat: x.lat, lon: x.lon });
+    }
+    if (await submitting(f, () => S.saveCustom(c))) { toast(`${st.picked.size} kota diimpor ke ${c.name}.`); ctView.tab = 'kota'; ctView.country = c.id; redraw(); }
+  };
+  count();
+  load(false);
   window.scrollTo(0, 0);
+}
+
+// ---------- private trip settings per package (same master table look) ----------
+function listPrivate(pane, redraw) {
+  const s = S.load();
+  const on = s.packages.filter((p) => p.private?.enabled).length;
+  pane.innerHTML = head(`${on} dari ${s.packages.length} paket bisa dipesan private. Customer memilih tanggal dan jumlah orang sendiri, cek ketersediaan, lalu mengirim permintaan. Anda setujui di Pesanan, baru tagihan Midtrans terkirim.`, '<a class="btn btn-line" href="private-trip" target="_blank" rel="noopener">Lihat halaman ↗</a>') +
+    mt.table([{ t: 'Paket' }, { t: 'Rombongan', r: 1 }, { t: 'Harga private / orang', r: 1 }, { t: 'Biaya rombongan', r: 1 }, { t: 'Pesan paling lambat', r: 1 }, { t: 'Sekaligus', r: 1 }, { t: 'Status' }, { t: 'Aksi', r: 1 }],
+      s.packages.map((p) => {
+        const v = p.private || {};
+        const price = (v.price || p.landPrice);
+        return `<tr>${mt.name(p.title, `${p.days} hari · ${DIR_LONG[p.direction]}`)}${mt.num(v.enabled ? `${v.minPax}–${v.maxPax} orang` : '-')}
+          <td class="r"><div class="mt-two r"><span>${S.rupiah(price + p.ticketPrice)}</span><small>${v.price ? 'harga private' : 'harga darat paket'} + tiket</small></div></td>
+          ${mt.money(v.surcharge || 0)}${mt.num(v.enabled ? `${v.leadDays} hari` : '-')}${mt.num(v.enabled ? (v.groups ? `${v.groups} rombongan` : 'Tanpa batas') : '-')}
+          ${mt.pill(v.enabled && p.published, 'Aktif', v.enabled ? 'Paket disembunyikan' : 'Nonaktif')}${mt.act(`data-pv="${esc(p.id)}"`)}</tr>`;
+      }), 'Belum ada paket. Tambah dulu di menu Paket.',
+      'Harga yang tampil ke customer sudah termasuk tiket pesawat. Harga private 0 berarti pakai harga darat paket. Biaya rombongan dibayar sekali per rombongan. "Sekaligus" membatasi berapa rombongan private yang boleh jalan di tanggal yang sama.');
+  $$('[data-pv]', pane).forEach((b) => (b.onclick = () => editPrivate(pane, b.dataset.pv, redraw)));
+}
+
+function editPrivate(pane, id, redraw) {
+  const p = JSON.parse(JSON.stringify(S.getPkg(id)));
+  const v = p.private || { enabled: false, minPax: 2, maxPax: 15, price: 0, strike: 0, surcharge: 0, leadDays: 14, groups: 1, blackout: [] };
+  v.blackout = v.blackout || [];
+  const rows = () => v.blackout.map((b, i) => `<div class="mt-row2"><label class="field"><span>Dari</span><input class="input" type="date" data-bo="${i}|from" value="${b.from}"></label><label class="field"><span>Sampai</span><input class="input" type="date" data-bo="${i}|to" value="${b.to}"></label><button type="button" class="btn btn-line btn-sm" data-borm="${i}">Hapus</button></div>`).join('');
+  const html = mtForm(`Private trip ${esc(p.title)}`, `
+    <label class="check-row full"><input type="checkbox" name="enabled"${v.enabled ? ' checked' : ''}><span>Paket ini bisa dipesan sebagai private trip</span></label>
+    ${fld('Minimal orang', numIn('minPax', v.minPax, 'min="1" max="50"'))}
+    ${fld('Maksimal orang', numIn('maxPax', v.maxPax, 'min="1" max="50"'))}
+    ${fld('Harga darat private per orang (Rp)', numIn('price', v.price, 'min="0" step="50000"'), `0 = pakai harga darat paket (${S.rupiah(p.landPrice)}). Tiket pesawat ${S.rupiah(p.ticketPrice)} ditambahkan otomatis.`)}
+    ${fld('Harga coret per orang (Rp)', numIn('strike', v.strike, 'min="0" step="50000"'), 'Opsional, harga darat sebelum promo. Harus lebih tinggi dari harga private.')}
+    ${fld('Biaya rombongan private (Rp)', numIn('surcharge', v.surcharge, 'min="0" step="50000"'), 'Sekali per rombongan, misalnya kendaraan dan pemandu khusus.')}
+    ${fld('Pesan paling lambat (hari sebelum berangkat)', numIn('leadDays', v.leadDays, 'min="0" max="365"'))}
+    ${fld('Rombongan private sekaligus', numIn('groups', v.groups, 'min="0" max="20"'), '0 = tanpa batas. Hanya permintaan yang sudah Anda setujui yang memakai tanggal.')}
+    <div class="field full"><span>Tanggal tutup</span><small class="muted">Tanggal yang tidak bisa dipesan private, misalnya libur tim atau musim ramai.</small><div id="bo">${rows()}</div><button type="button" class="btn btn-line btn-sm" id="boadd" style="justify-self:start;margin-top:8px">Tambah tanggal tutup</button></div>`);
+  showForm(pane, p.title, html, {
+    redraw,
+    save: (f) => {
+      const x = Object.fromEntries(new FormData(f));
+      Object.assign(v, { enabled: !!x.enabled, minPax: nOr(x.minPax, 2), maxPax: nOr(x.maxPax, 15), price: nOr(x.price, 0), strike: nOr(x.strike, 0), surcharge: nOr(x.surcharge, 0),
+        leadDays: nOr(x.leadDays, 14), groups: nOr(x.groups, 1) });
+      $$('[data-bo]', f).forEach((el) => { const [i, k] = el.dataset.bo.split('|'); v.blackout[Number(i)][k] = el.value; });
+      v.blackout = v.blackout.filter((b) => b.from);
+      if (v.maxPax < v.minPax) return toast('Maksimal orang tidak boleh kurang dari minimal.'), false;
+      if (v.strike && v.strike <= (v.price || p.landPrice)) return toast('Harga coret harus lebih tinggi dari harga private.'), false;
+      p.private = v;
+      return S.savePackage(p);
+    },
+    after: (f) => {
+      const grab = () => $$('[data-bo]', f).forEach((el) => { const [i, k] = el.dataset.bo.split('|'); v.blackout[Number(i)][k] = el.value; });
+      const bind = () => $$('[data-borm]', f).forEach((b) => (b.onclick = () => { grab(); v.blackout.splice(Number(b.dataset.borm), 1); $('#bo', f).innerHTML = rows(); bind(); }));
+      $('#boadd', f).onclick = () => { grab(); const d = S.addDays(S.today(), 30); v.blackout.push({ from: d, to: d }); $('#bo', f).innerHTML = rows(); bind(); };
+      bind();
+    },
+  });
 }
 
 // ---------- bookings ----------
@@ -563,7 +1003,8 @@ function listBookings(pane) {
     <p class="muted" style="margin:0;font-size:13px;flex:2">Pembayaran Midtrans mengubah status ke "Lunas" otomatis. Pembayaran di luar Midtrans: ubah status ke "Lunas" setelah dana masuk. Pesanan yang lewat batas bayar otomatis jadi "Kedaluwarsa" dan kursinya dilepas.</p></div>
     <div class="rows">${list.map((b) => `<div class="bk">
     <div class="bk-top"><strong>${esc(b.id)} · ${esc(b.name)}${b.lang === 'en' ? ' · EN' : ''}</strong><select class="input" data-st="${esc(b.id)}" style="width:auto;padding:6px 10px">${Object.entries(S.STATUS).map(([k, v]) => `<option value="${k}" ${k === b.status ? 'selected' : ''}>${v}</option>`).join('')}</select></div>
-    <div>${b.kind === 'open' ? `${esc(b.title)}, berangkat ${S.tanggal(b.date)}, ${b.qty} tiket` : `${b.quote?.custom ? `Custom trip ${esc(b.quote.country || '')}` : `Private trip: ${esc((b.destIds || []).map((x) => S.getDest(x)?.name || x).join(', '))}`}, ${b.pax} orang${b.quote?.days ? ', ' + b.quote.days + ' hari' : ''}${b.date ? ', mulai ' + S.tanggal(b.date) : ''}`}</div>
+    <div>${b.kind === 'open' ? `${esc(b.title)}, berangkat ${S.tanggal(b.date)}, ${b.qty} tiket` : `${b.quote?.custom ? `Custom trip ${esc(b.quote.country || '')}` : b.quote?.private ? `Private trip paket ${esc(S.getPkg(b.packageId)?.title || b.title || '')}` : `Private trip: ${esc((b.destIds || []).map((x) => S.getDest(x)?.name || x).join(', '))}`}, ${b.pax} orang${b.quote?.days ? ', ' + b.quote.days + ' hari' : ''}${b.date ? (b.quote?.days ? `, ${S.tanggal(b.date)} sampai ${S.tanggal(S.addDays(b.date, b.quote.days - 1))}` : ', mulai ' + S.tanggal(b.date)) : ''}`}</div>
+    ${b.quote?.private ? `<div class="muted">Darat ${S.rupiah(b.quote.landUnit)} x ${b.pax}${b.quote.surcharge ? ` · biaya rombongan private ${S.rupiah(b.quote.surcharge)}` : ''}${b.status === 'permintaan' ? ' · cek kesiapan tim di tanggal itu sebelum menyetujui' : ''}</div>` : ''}
     ${b.quote?.itinerary ? `<details${b.status === 'permintaan' ? ' open' : ''}><summary>Rencana per hari</summary><ol class="ct-itin" style="margin-top:8px">${b.quote.itinerary.map((d, i) => `<li><strong>Hari ${i + 1} · ${esc(d.city)}${d.region ? ` <span class="muted">(${esc(d.region)})</span>` : ''}${d.travelDay ? ' · hari perjalanan' : ''}</strong>${d.leg ? `<small>Dari ${esc(d.leg.from)}${d.leg.mode ? ', ' + esc(d.leg.mode) : ''}, sekitar ${hrs(d.leg.hours)} jam</small><br>` : ''}${d.spots.length ? esc(d.spots.map((x) => `${x.name} (${hrs(x.hours)} jam)`).join(', ')) : '<span class="muted">Hari bebas</span>'}</li>`).join('')}</ol></details>` : ''}
     ${b.ownerNote && b.status === 'dibatalkan' ? `<div class="muted">Ditolak: ${esc(b.ownerNote)}</div>` : ''}
     <div class="muted">Tiket: ${b.ticketMode === 'self' ? 'beli sendiri' : 'dibelikan owner'} · ${b.kind === 'private' ? 'estimasi ' : ''}${S.rupiah(b.total)}${b.discount ? ` (promo ${esc(b.promoCode)} −${S.rupiah(b.discount)})` : ''} · <a href="${waLink(b.wa)}" target="_blank" rel="noopener">WA ${esc(b.wa)}</a>${b.email ? ' · ' + esc(b.email) : ''}</div>

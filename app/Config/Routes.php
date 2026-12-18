@@ -10,8 +10,9 @@ $pages = static function ($routes) {
     $routes->get('trip/(:segment)', 'Pages::trip/$1');
     $routes->get('destinasi', 'Pages::destinations');
     $routes->get('open-trip/(:segment)', 'Pages::country/$1');
+    $routes->get('private-trip', 'Pages::privates');
     $routes->get('custom-trip', 'Pages::custom');
-    $routes->get('private', 'Pages::privateMoved'); // old link of the private trip builder
+    $routes->get('private', 'Pages::privateMoved'); // old link of the private trip page
     $routes->get('cek-pesanan', 'Pages::check');
     $routes->get('pesanan/(:segment)', 'Pages::booking/$1');
     $routes->get('masuk', 'Pages::login');
@@ -50,6 +51,7 @@ $routes->group('api', ['namespace' => 'App\Controllers\Api'], static function ($
     // Midtrans calls this server to server (no session, no X-Requested-With); status is re-fetched from Midtrans
     $routes->post('midtrans/notify', 'Payment::notify');
     $routes->get('promo/(:segment)', 'Site::promo/$1');
+    $routes->get('private/(:segment)', 'Site::privateAvailability/$1');
     $routes->post('waitlist', 'Site::waitlist');
 
     $routes->group('account', ['filter' => 'xhr'], static function ($routes) {
@@ -87,6 +89,9 @@ $routes->group('api', ['namespace' => 'App\Controllers\Api'], static function ($
         $routes->put('custom/(:segment)', 'Owner::saveCustom/$1');
         $routes->delete('custom/(:segment)', 'Owner::deleteCustom/$1');
         $routes->post('custom-demo', 'Owner::customDemo');
+        $routes->get('geo', 'Owner::geo');
+        $routes->get('geo/(:segment)/regions', 'Owner::geoRegions/$1');
+        $routes->get('geo/(:segment)/cities', 'Owner::geoCities/$1');
         $routes->put('settings', 'Owner::settings');
         $routes->post('notify-test', 'Owner::notifyTest');
         $routes->post('reset', 'Owner::reset');

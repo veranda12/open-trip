@@ -51,6 +51,11 @@ export const rejectBooking = (id, reason) => ownerCall('PUT', 'api/owner/booking
 export const saveCustom = (c) => ownerCall('PUT', 'api/owner/custom/' + encodeURIComponent(c.id), c);
 export const deleteCustom = (id) => ownerCall('DELETE', 'api/owner/custom/' + encodeURIComponent(id));
 export const customDemo = () => ownerCall('POST', 'api/owner/custom-demo');
+// free world list (GeoNames + OurAirports) for the custom trip masters; read only, does not replace the panel data
+export const geoCountries = (q = '') => api('GET', 'api/owner/geo' + (q ? '?q=' + encodeURIComponent(q) : ''));
+export const geoRegions = (iso) => api('GET', 'api/owner/geo/' + encodeURIComponent(iso) + '/regions');
+export const geoCities = (iso, { q = '', region = '', limit = 50, offset = 0 } = {}) =>
+  api('GET', 'api/owner/geo/' + encodeURIComponent(iso) + '/cities?' + new URLSearchParams({ q, region, limit, offset }));
 export const saveSettings = (st) => ownerCall('PUT', 'api/owner/settings', st);
 export const reset = () => ownerCall('POST', 'api/owner/reset');
 export async function uploadImage(blob) {
@@ -71,6 +76,7 @@ export const newId = uid;
 
 // customer calls
 export const checkPromo = (code) => api('GET', 'api/promo/' + encodeURIComponent(code));
+export const privateAvail = (pkgId) => api('GET', 'api/private/' + encodeURIComponent(pkgId));
 export const saveParticipants = (code, participants) => api('POST', 'api/bookings/' + encodeURIComponent(code) + '/participants', { participants });
 export const startPay = (code) => api('POST', 'api/bookings/' + encodeURIComponent(code) + '/pay', {});
 export const checkPay = (code) => api('POST', 'api/bookings/' + encodeURIComponent(code) + '/pay/check', {});

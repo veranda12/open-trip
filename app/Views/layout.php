@@ -1,7 +1,7 @@
 <?php
 
 /**
- * @var string $page      home|trips|dests|country|trip|custom|check|booking|auth|account|owner|notfound
+ * @var string $page      home|trips|dests|country|trip|privates|custom|check|booking|auth|account|owner|notfound
  * @var string $lang      id|en
  * @var string $title
  * @var string $desc
@@ -16,8 +16,8 @@ $wa     = preg_replace('/\D/', '', (string) $settings['whatsapp']);
 $waHref = $wa ? 'https://wa.me/' . $wa . '?text=' . rawurlencode(t('waHello')) : '#';
 $waAttr = $wa ? ' target="_blank" rel="noopener"' : '';
 $self   = e((string) current_url(true));
-$tab    = ['home' => 'home', 'trips' => 'trip', 'trip' => 'trip', 'country' => 'trip', 'dests' => 'destinasi', 'custom' => 'custom-trip', 'check' => 'cek-pesanan', 'faq' => 'faq', 'booking' => 'pesanan', 'owner' => 'owner'][$page] ?? '';
-$bottom = ['home' => 'home', 'trip' => 'trip', 'destinasi' => 'trip', 'custom-trip' => 'custom', 'cek-pesanan' => 'pesanan', 'pesanan' => 'pesanan'][$tab] ?? '';
+$tab    = ['home' => 'home', 'trips' => 'trip', 'trip' => 'trip', 'country' => 'trip', 'dests' => 'destinasi', 'privates' => 'private-trip', 'custom' => 'custom-trip', 'check' => 'cek-pesanan', 'faq' => 'faq', 'booking' => 'pesanan', 'owner' => 'owner'][$page] ?? '';
+$bottom = ['home' => 'home', 'trip' => 'trip', 'destinasi' => 'trip', 'private-trip' => 'private', 'custom-trip' => 'custom', 'cek-pesanan' => 'pesanan', 'pesanan' => 'pesanan'][$tab] ?? '';
 $nav    = static fn($t) => $tab === $t ? ' aria-current="page"' : '';
 $bnav   = static fn($t) => $bottom === $t ? ' aria-current="page"' : '';
 $body   = trim(($page === 'home' ? 'is-home' : '') . (! empty($hasBar) ? ' has-bar' : '') . ($page === 'owner' ? ' is-owner' : '') . ($page !== 'home' ? ' is-revealed' : ''));
@@ -97,6 +97,7 @@ $json   = static fn($v) => json_encode($v, JSON_HEX_TAG | JSON_HEX_AMP | JSON_UN
     <a class="brand" href="<?= u() ?>"><img class="brand-mark" src="img/logo.png" alt="" width="32" height="32"><span data-brand><?= e($brand) ?></span></a>
     <nav class="nav" aria-label="Menu">
       <a href="<?= u('trip') ?>" <?= $nav('trip') ?>><?= t('navTrips') ?></a>
+      <a href="<?= u('private-trip') ?>" <?= $nav('private-trip') ?>><?= t('navPrivTrip') ?></a>
       <a href="<?= u('destinasi') ?>" <?= $nav('destinasi') ?>><?= t('navDests') ?></a>
       <a href="<?= u('custom-trip') ?>" <?= $nav('custom-trip') ?>><?= t('navPrivate') ?></a>
       <a href="<?= u('cek-pesanan') ?>" <?= $nav('cek-pesanan') ?>><?= t('navCheck') ?></a>
@@ -111,7 +112,7 @@ $json   = static fn($v) => json_encode($v, JSON_HEX_TAG | JSON_HEX_AMP | JSON_UN
 
   <main id="main" tabindex="-1"><?= $this->renderSection('main') ?></main>
   <?php // trips to suggest right above the footer, on pages where someone is still choosing
-  $recs = in_array($page, ['trips', 'trip', 'country', 'dests', 'custom', 'check', 'booking', 'faq', 'notfound'], true) ? recommend_trips($published, $p ?? null, 4) : [];
+  $recs = in_array($page, ['trips', 'trip', 'country', 'dests', 'privates', 'custom', 'check', 'booking', 'faq', 'notfound'], true) ? recommend_trips($published, $p ?? null, 4) : [];
   if ($recs): ?>
     <section class="section recs" aria-labelledby="recs-h">
       <div class="wrap">
@@ -133,7 +134,7 @@ $json   = static fn($v) => json_encode($v, JSON_HEX_TAG | JSON_HEX_AMP | JSON_UN
       </div>
       <div>
         <h3><?= t('footerExplore') ?></h3>
-        <a href="<?= u('trip') ?>"><?= t('navTrips') ?></a><a href="<?= u('destinasi') ?>"><?= t('navDests') ?></a><a href="<?= u('custom-trip') ?>"><?= t('navPrivate') ?></a><a href="<?= u('cek-pesanan') ?>"><?= t('navCheck') ?></a>
+        <a href="<?= u('trip') ?>"><?= t('navTrips') ?></a><a href="<?= u('private-trip') ?>"><?= t('navPrivTrip') ?></a><a href="<?= u('destinasi') ?>"><?= t('navDests') ?></a><a href="<?= u('custom-trip') ?>"><?= t('navPrivate') ?></a><a href="<?= u('cek-pesanan') ?>"><?= t('navCheck') ?></a>
       </div>
       <?php $social = array_filter(['Instagram' => $settings['instagram'], 'TikTok' => $settings['tiktok'], 'Facebook' => $settings['facebook'], 'YouTube' => $settings['youtube']]); ?>
       <?php if ($settings['phone'] !== '' || $settings['email'] !== '' || $social): ?>
@@ -158,6 +159,9 @@ $json   = static fn($v) => json_encode($v, JSON_HEX_TAG | JSON_HEX_AMP | JSON_UN
     <a href="<?= u('trip') ?>" data-tab="trip" <?= $bnav('trip') ?>><svg viewBox="0 0 24 24">
         <path d="M2 16l20-6-2-3-7 2-6-5H5l3 6-4 1-2-2H1z" />
       </svg><?= t('bnTrip') ?></a>
+    <a href="<?= u('private-trip') ?>" data-tab="private" <?= $bnav('private') ?>><svg viewBox="0 0 24 24">
+        <path d="M9 11a3 3 0 1 0 0-6 3 3 0 0 0 0 6zm7 0a3 3 0 1 0 0-6M3 20a6 6 0 0 1 12 0zm13-7a5 5 0 0 1 5 7h-4" />
+      </svg><?= t('bnPrivTrip') ?></a>
     <a href="<?= u('custom-trip') ?>" data-tab="custom" <?= $bnav('custom') ?>><svg viewBox="0 0 24 24">
         <path d="M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8zm-8 9a8 8 0 0 1 16 0z" />
       </svg><?= t('bnPrivate') ?></a>

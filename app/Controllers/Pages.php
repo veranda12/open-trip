@@ -6,6 +6,7 @@ use App\Libraries\Customers;
 use App\Libraries\CustomerData;
 use App\Libraries\GoogleAuth;
 use App\Libraries\Points;
+use App\Libraries\PrivateTrip;
 use App\Libraries\Tickets;
 use App\Libraries\Trips;
 
@@ -32,7 +33,9 @@ class Pages extends BaseController
         'ctAddDay', 'ctRemoveDay', 'ctFreeDay', 'ctHoursN', 'ctStay', 'ctSpotsCost', 'ctLegsCost', 'ctFixFirst', 'ctAirportTag', 'ctRegionOf', 'ctSpotPrice',
         'ctDaysRange', 'ctPaxRange', 'ctDateNeed', 'ctDateLead', 'badDate', 'ctDayNoCity', 'ctFirstAirport', 'ctLastAirport', 'ctNoLeg', 'ctLegBlocked',
         'ctTravelDaySpots', 'ctSpotWrongCity', 'ctSpotTwice', 'ctSpotsMax', 'ctHoursMax', 'ctTwoRegions', 'ctOneRegionShort', 'ctOneRegion',
-        'ctNeedAirport', 'ctNoLegShort', 'ctTooFar', 'ctOtherRegion', 'ctTakenOn', 'ctFull', 'ctFullTravel', 'ctNoTime', 'ctEarliest', 'ctApprovalNote', 'ctOtherRegionMove', 'ctMovedRegion'];
+        'ctNeedAirport', 'ctNoLegShort', 'ctTooFar', 'ctOtherRegion', 'ctTakenOn', 'ctFull', 'ctFullTravel', 'ctNoTime', 'ctEarliest', 'ctApprovalNote', 'ctOtherRegionMove', 'ctMovedRegion',
+        // private trip of a package (rule texts come from public/js/privatetrip.js keys)
+        'pvSurchargeLine', 'pvChecking', 'pvFree', 'pvCheckFirst', 'pvOff', 'pvPaxRange', 'pvDateNeed', 'pvDateLead', 'pvBlackout', 'pvFull', 'noSelfTicket'];
 
     private string $lang = 'id';
     private ?array $state = null;
@@ -206,7 +209,57 @@ class Pages extends BaseController
         return $this->render('pages/trip', 'trip', t('tTrip', [$p['title'], $names, $this->brand()]),
             t('dTrip', [$p['title'], nights($p['days']), $p['origin'], $names, rupiah(from_price($p))]), $path,
             ['p' => $p, 'reviews' => $reviews, 'hasBar' => true, 'seo' => ['image' => $img, 'jsonld' => $jsonld, 'type' => 'product'],
+                'pvMode' => $p['private']['enabled'] && $this->request->getGet('mode') === 'private',
                 'fav' => $me && in_array($p['id'], (new CustomerData())->favoriteIds($me['id']), true), 'points' => $me ? (new Points())->balance($me['id']) : 0]);
+    }
+
+    /**
+     * Private trip list: published packages whose owner offers them as a private trip (one group, own date). Filters are
+     * a plain GET form (search, direction, country, length, price per person, rating, sort), so every result is a real URL.
+     */
+    public function privates()
+    {
+        $this->boot();
+        $g    = fn ($k) => $this->request->getGet($k);
+        $list = static fn ($v) => array_values(array_filter(array_map(static fn ($x) => trim((string) $x), is_array($v) ? $v : ($v === null || $v === '' ? [] : [$v])), 'strlen'));
+        $f    = ['q' => mb_substr(trim((string) $g('q')), 0, 80), 'dir' => in_array($g('dir'), ['in', 'out'], true) ? $g('dir') : '', 'country' => $list($g('country')),
+            'len' => array_intersect($list($g('len')), ['s', 'm', 'l']), 'price' => in_array($g('price'), ['1', '2', '3', '4'], true) ? $g('price') : '',
+            'rating' => in_array($g('rating'), ['3', '4', '5'], true) ? (int) $g('rating') : 0, 'sort' => in_array($g('sort'), ['low', 'high', 'days', 'rating'], true) ? $g('sort') : ''];
+        $s     = $this->state();
+        $byId  = array_column($s['destinations'], null, 'id');
+        $rates = (new Trips())->packageRatings();
+        $all   = array_values(array_filter($s['packages'], static fn ($p) => $p['private']['enabled']));
+        foreach ($all as &$p) {
+            $p['pv'] = ['price' => PrivateTrip::fromPrice($p), 'strike' => $p['private']['strike'] > 0 ? $p['private']['strike'] + (int) $p['ticketPrice'] : 0,
+                'country' => country_of($p, $byId), 'names' => dest_names($p, $byId), 'rating' => $rates[$p['id']] ?? null];
+        }
+        unset($p);
+        $countries = array_values(array_filter(array_unique(array_merge([], ...array_map(static fn ($p) => array_map('trim', explode(',', $p['pv']['country'])), $all))), 'strlen'));
+        sort($countries);
+        $bands = ['1' => [0, 10_000_000], '2' => [10_000_000, 20_000_000], '3' => [20_000_000, 30_000_000], '4' => [30_000_000, PHP_INT_MAX]];
+        $q     = mb_strtolower($f['q']);
+        $shown = array_values(array_filter($all, static function ($p) use ($f, $q, $bands) {
+            $len = $p['days'] <= 4 ? 's' : ($p['days'] <= 7 ? 'm' : 'l');
+            $hay = mb_strtolower($p['title'] . ' ' . $p['pv']['country'] . ' ' . implode(' ', $p['pv']['names']) . ' ' . $p['origin']);
+
+            return (! $f['dir'] || $p['direction'] === $f['dir'])
+                && ($q === '' || str_contains($hay, $q))
+                && (! $f['country'] || array_intersect($f['country'], array_map('trim', explode(',', $p['pv']['country']))))
+                && (! $f['len'] || in_array($len, $f['len'], true))
+                && (! $f['price'] || ($p['pv']['price'] >= $bands[$f['price']][0] && $p['pv']['price'] < $bands[$f['price']][1]))
+                && (! $f['rating'] || ($p['pv']['rating'] && $p['pv']['rating'][0] >= $f['rating']));
+        }));
+        $by = ['low' => static fn ($a, $b) => $a['pv']['price'] <=> $b['pv']['price'], 'high' => static fn ($a, $b) => $b['pv']['price'] <=> $a['pv']['price'],
+            'days' => static fn ($a, $b) => $a['days'] <=> $b['days'], 'rating' => static fn ($a, $b) => ($b['pv']['rating'][0] ?? 0) <=> ($a['pv']['rating'][0] ?? 0)];
+        if ($f['sort']) {
+            usort($shown, $by[$f['sort']]);
+        }
+        $filtered = $f['q'] !== '' || $f['dir'] || $f['country'] || $f['len'] || $f['price'] || $f['rating'] || $f['sort'];
+        $names    = array_slice(array_values(array_unique(array_merge([], ...array_map(static fn ($p) => $p['pv']['names'], $all)))), 0, 3);
+
+        return $this->render('pages/privates', 'privates', t('tPrivates', [$this->brand()]), t('dPrivates'), 'private-trip',
+            ['list' => $shown, 'total' => count($all), 'f' => $f, 'countries' => $countries, 'suggest' => $names,
+                'hero' => $this->state()['settings']['privateHero'] ?: 'img/private-hero.webp', 'seo' => $filtered ? ['noindex' => true] : []]);
     }
 
     /**
@@ -222,13 +275,13 @@ class Pages extends BaseController
             ['dir' => $this->request->getGet('dir') === 'in' ? 'in' : 'out', 'want' => $want, 'hero' => $this->state()['settings']['privateHero'] ?: 'img/private-hero.webp']);
     }
 
-    /** /private was the old private trip page: send visitors and search engines to the custom trip page. */
+    /** /private was the old private trip page: send visitors and search engines to the private trip list. */
     public function privateMoved()
     {
         $this->boot();
         $q = $this->request->getGet('dir') === 'in' ? '?dir=in' : '';
 
-        return redirect()->to($this->abs('custom-trip') . $q, 301);
+        return redirect()->to($this->abs('private-trip') . $q, 301);
     }
 
     public function check()
@@ -455,7 +508,7 @@ class Pages extends BaseController
     {
         $t     = new Trips();
         $s     = $t->state(false);
-        $paths = ['', 'trip', 'destinasi', 'custom-trip', 'faq'];
+        $paths = ['', 'trip', 'private-trip', 'destinasi', 'custom-trip', 'faq'];
         foreach ($s['packages'] as $p) {
             $paths[] = 'trip/' . rawurlencode($p['id']);
         }

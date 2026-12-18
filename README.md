@@ -25,7 +25,7 @@ Database yang sudah berjalan: `php spark migrate` membuat tabel custom trip dan 
 
 ## Custom trip
 
-Pengganti private trip, di `/custom-trip` (`/private` dialihkan ke sana). Customer memilih satu negara, lalu satu kota per hari dan tempat wisata di kota itu. Owner mengatur semuanya per negara di panel owner, menu Custom trip: wilayah, kota (harga per hari, bandara internasional), tempat wisata (lama kunjungan, harga tiket), waktu tempuh antar kota, dan angka aturan.
+Trip susunan sendiri, di `/custom-trip`. Customer memilih satu negara, lalu satu kota per hari dan tempat wisata di kota itu. Owner mengatur semuanya per negara di panel owner, menu Custom trip: wilayah, kota (harga per hari, bandara internasional), tempat wisata (lama kunjungan, harga tiket), waktu tempuh antar kota, dan angka aturan.
 
 Aturan yang dicek saat customer menyusun trip dan dicek ulang di server:
 
@@ -44,6 +44,28 @@ Aturan ada di dua tempat yang harus sama: `public/js/customtrip.js` (browser) da
 vendor/bin/phpunit
 node --test tests/js/customtrip.test.mjs
 ```
+
+## Private trip dari paket
+
+Halaman `/private-trip` (`/private` dialihkan ke sana) berisi paket yang dibuka owner untuk private trip. Customer memilih tanggal sendiri dan jumlah orang di halaman paket (tab Private trip), lalu ketersediaan dicek langsung. Permintaan masuk ke Pesanan sebagai "Menunggu persetujuan"; owner mengecek kesiapan tim, mengisi harga final (customer menerima tagihan dan membayar lewat Midtrans) atau menolak dengan alasan.
+
+Owner mengatur per paket di panel owner, menu Katalog, Private trip: aktif atau tidak, jumlah orang minimal dan maksimal, harga per orang (dan harga coret), biaya tambahan rombongan, tanggal mulai paling cepat N hari dari hari ini, jumlah rombongan private yang bisa jalan bersamaan (0 berarti tanpa batas), dan tanggal tutup. Tanggal dianggap penuh kalau rombongan yang sudah disetujui atau lunas di paket itu sudah mencapai batas; saat owner menyetujui, ketersediaan dicek ulang.
+
+Aturan ada di `public/js/privatetrip.js` dan `app/Libraries/PrivateTrip.php`, dites dengan kasus yang sama di `tests/_support/fixtures/private-trip-cases.json` (`node --test tests/js/privatetrip.test.mjs`). Contoh pengaturan untuk lima paket contoh: `php spark db:seed PrivateTripSeeder` (hanya paket yang belum punya pengaturan private).
+
+## Data master negara dan kota
+
+Panel owner, menu Master custom trip, berisi tabel negara, wilayah, kota, tempat wisata, rute, dan aturan. Saat menambah negara, wilayah, atau kota, owner bisa memilih dari daftar dunia gratis, dan tombol Impor kota mengambil banyak kota sekaligus. Daftar itu diisi sekali ke database lokal, jadi situs tidak memanggil layanan luar saat dipakai:
+
+```
+php spark migrate
+php spark geo:import            # kota berpenduduk 15.000 ke atas, unduhan sekitar 3 MB
+php spark geo:import --min 5000  # lebih banyak kota (pilihan: 15000, 5000, 1000, 500)
+```
+
+Sumber data: negara, wilayah, dan kota dari [GeoNames](https://www.geonames.org/) (lisensi CC BY 4.0, cantumkan kredit), kode bandara dari [OurAirports](https://ourairports.com/data/) (domain publik). Kredit tampil di panel owner. Tanpa koneksi internet, unduh `countryInfo.txt`, `admin1CodesASCII.txt`, `cities15000.zip`, dan `airports.csv` ke satu folder lalu jalankan `php spark geo:import --dir folder`. Nama negara dalam bahasa Indonesia diambil dari ekstensi PHP intl kalau terpasang.
+
+API owner (perlu login owner): `GET api/owner/geo?q=`, `GET api/owner/geo/{ISO2}/regions`, `GET api/owner/geo/{ISO2}/cities?q=&region=&limit=&offset=`.
 
 Pasang cron untuk melepas kursi pesanan yang lewat batas bayar (contoh tiap 15 menit):
 

@@ -1,0 +1,8 @@
+"id","ident","type","name","latitude_deg","longitude_deg","elevation_ft","continent","iso_country","iso_region","municipality","scheduled_service","gps_code","iata_code","local_code","home_link","wikipedia_link","keywords"
+1,"ZBAA","large_airport","Beijing Capital International Airport",40.08,116.58,116,"AS","CN","CN-11","Beijing","yes","ZBAA","PEK","","","",""
+2,"ZBNY","medium_airport","Beijing Nanyuan Airport",39.78,116.38,0,"AS","CN","CN-11","Beijing","yes","ZBNY","NAY","","","",""
+3,"ZSPD","large_airport","Shanghai Pudong International Airport",31.14,121.80,13,"AS","CN","CN-31","Shanghai","yes","ZSPD","PVG","","","",""
+4,"RKPC","large_airport","Jeju International Airport",33.51,126.49,118,"AS","KR","KR-49","Jeju City","yes","RKPC","CJU","","","",""
+5,"XXXX","heliport","Some Heliport",0,0,0,"AS","KR","KR-11","Seoul","no","","","","","",""
+6,"RKSI","large_airport","Incheon International Airport",37.46,126.44,23,"AS","KR","KR-28","Incheon","yes","RKSI","ICN","","","",""
+7,"ZLXY","large_airport","Xi'an Xianyang International Airport",34.44,108.75,1572,"AS","CN","CN-61","Xi'an","yes","ZLXY","XIY","","","",""

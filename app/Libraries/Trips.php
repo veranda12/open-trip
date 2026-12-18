@@ -136,7 +136,7 @@ class Trips
             'destIds' => $dests[$r['id']] ?? [], 'days' => (int) $r['days'],
             'landPrice' => (int) $r['land_price'], 'ticketPrice' => (int) $r['ticket_price'],
             'lodging' => $r['lodging'], 'lodgingEn' => $r['lodging_en'], 'mealsPerDay' => (int) $r['meals_per_day'], 'art' => $r['art'], 'image' => $r['image'],
-            'allowSelfTicket' => (bool) $r['allow_self_ticket'], 'published' => (bool) $r['published'],
+            'allowSelfTicket' => (bool) $r['allow_self_ticket'], 'published' => (bool) $r['published'], 'private' => PrivateTrip::cfg($r['private_cfg'] ?? null),
             'includes' => $j($r['includes']), 'excludes' => $j($r['excludes']), 'includesEn' => $j($r['includes_en']), 'excludesEn' => $j($r['excludes_en']),
             'itinerary' => $j($r['itinerary']), 'meetingPoint' => $r['meeting_point'], 'meetingPointEn' => $r['meeting_point_en'], 'gallery' => $j($r['gallery']),
             'departures' => $deps[$r['id']] ?? [],
@@ -263,6 +263,17 @@ class Trips
     {
         return array_map([$this, 'reviewOut'], $this->db->table('reviews')->where('package_id', $packageId)->where('approved', 1)
             ->orderBy('created_at', 'DESC')->get()->getResultArray());
+    }
+
+    /** Average approved rating per package: [packageId => [avg, count]]. */
+    public function packageRatings(): array
+    {
+        $out = [];
+        foreach ($this->db->query('SELECT package_id id, AVG(rating) avg, COUNT(*) n FROM reviews WHERE approved = 1 GROUP BY package_id')->getResultArray() as $r) {
+            $out[$r['id']] = [round((float) $r['avg'], 1), (int) $r['n']];
+        }
+
+        return $out;
     }
 
     /** Countries that have at least one destination, with a URL slug per language. */
@@ -441,8 +452,14 @@ class Trips
         $row = ['id' => $this->newBookingCode(), 'customer_id' => $customer['id'], 'ticket_mode' => $mode, 'name' => $name, 'wa' => $wa, 'email' => $email,
             'lang' => $lang === 'en' ? 'en' : 'id', 'created_at' => date('Y-m-d H:i:s'), 'updated_at' => date('Y-m-d H:i:s')];
 
-        // custom trip requests (the old private trip builder sent kind 'private'; both now go through the custom trip rules)
-        return in_array($in['kind'] ?? '', ['custom', 'private'], true) ? $this->createCustom($in, $row) : $this->createOpen($in, $row);
+        // private trip of a package (kind 'private' with packageId); custom trip requests (kind 'custom'; the old private
+        // trip builder sent kind 'private' without a package, and those still go through the custom trip rules)
+        $kind = $in['kind'] ?? '';
+        if ($kind === 'private' && (string) ($in['packageId'] ?? '') !== '') {
+            return $this->createPrivate($in, $row);
+        }
+
+        return in_array($kind, ['custom', 'private'], true) ? $this->createCustom($in, $row) : $this->createOpen($in, $row);
     }
 
     private function createOpen(array $in, array $row): array
@@ -535,6 +552,93 @@ class Trips
         Notify::privateRequest($row['id']); // tells the owner (Telegram/email, per Pengaturan); never fails the request
 
         return $this->publicBooking($row['id'], $row['customer_id']);
+    }
+
+    /**
+     * Private trip of a published package: same itinerary, one group, the customer's own date (app/Libraries/PrivateTrip.php,
+     * same rules as the form on the package page). Saved as kind 'private' with status 'permintaan' and the package id;
+     * the owner approves it with the final price (setPrivatePrice, which checks the date is still free) or rejects it.
+     */
+    private function createPrivate(array $in, array $row): array
+    {
+        $pkg = $this->packages(true, (string) $in['packageId'])[0] ?? null;
+        if (! $pkg || ! $pkg['private']['enabled']) {
+            throw new TripException(lang('Site.pvOff'), 404);
+        }
+        $plan = ['date' => (string) ($in['date'] ?? ''), 'pax' => (int) ($in['pax'] ?? 0), 'ticketMode' => $row['ticket_mode']];
+        $checked = PrivateTrip::check($pkg, $plan, self::today(), $this->privateBusy($pkg['id']));
+        if ($checked['errors']) {
+            throw new TripException(self::pvMessage($checked['errors'][0], $row['lang']), 409);
+        }
+        $local = $this->localPkg($pkg, $row['lang']);
+        $quote = PrivateTrip::quote($pkg, $plan) + ['packageId' => $pkg['id'], 'end' => $checked['end']];
+        $this->db->table('bookings')->insert($row + [
+            'kind' => 'private', 'status' => 'permintaan', 'package_id' => $pkg['id'], 'direction' => $pkg['direction'],
+            'dest_ids' => json_encode($pkg['destIds']), 'pax' => $plan['pax'], 'title' => mb_substr('Private · ' . $local['title'], 0, 160),
+            'date' => $plan['date'], 'quote' => json_encode($quote, JSON_UNESCAPED_UNICODE), 'subtotal' => $quote['total'], 'total' => $quote['total'],
+            'note' => mb_substr(trim((string) ($in['note'] ?? '')), 0, 2000),
+        ]);
+        Notify::privateRequest($row['id']);
+
+        return $this->publicBooking($row['id'], $row['customer_id']);
+    }
+
+    /**
+     * Days already taken by approved private groups of a package (awaiting payment or paid), as {from, to}.
+     * Requests still waiting for the owner do not block a date: the owner decides between them.
+     * $except: a booking to leave out (the one being approved).
+     */
+    public function privateBusy(string $packageId, string $except = ''): array
+    {
+        $q = $this->db->table('bookings')->select('id, date, quote')->where('kind', 'private')->where('package_id', $packageId)
+            ->whereIn('status', ['menunggu_pembayaran', 'lunas'])->where('date >=', date('Y-m-d', strtotime(self::today() . ' -400 days')));
+        if ($except !== '') {
+            $q->where('id !=', $except);
+        }
+        $out = [];
+        foreach ($q->get()->getResultArray() as $r) {
+            $days  = max(1, (int) ((json_decode($r['quote'] ?: '{}', true) ?: [])['days'] ?? 1));
+            $out[] = ['from' => $r['date'], 'to' => PrivateTrip::addDays($r['date'], $days - 1)];
+        }
+
+        return $out;
+    }
+
+    /** What the package page needs to check a date: the taken ranges only (no names or codes) and today on the server. */
+    public function privateAvailability(string $packageId): array
+    {
+        $pkg = $this->packages(true, $packageId)[0] ?? null;
+        if (! $pkg || ! $pkg['private']['enabled']) {
+            throw new TripException(lang('Site.pvOff'), 404);
+        }
+
+        return ['today' => self::today(), 'busy' => $this->privateBusy($pkg['id']), 'private' => $pkg['private']];
+    }
+
+    /** Owner's private settings of a package, checked (a crossed-out price must be above the price it crosses out). */
+    private static function privateCfg(array $in, int $landPrice): array
+    {
+        $c = PrivateTrip::cfg($in);
+        if ($c['enabled'] && $c['strike'] > 0 && $c['strike'] <= ($c['price'] ?: $landPrice)) {
+            throw new TripException('Harga coret private harus lebih besar dari harga private per orang. Kosongkan kalau tidak ada.');
+        }
+
+        return $c;
+    }
+
+    /** One rule error from PrivateTrip as a sentence in the page language (dates written out). */
+    public static function pvMessage(array $e, string $lang): string
+    {
+        helper('trip');
+        $prev = site_lang();
+        site_lang($lang);
+        try {
+            $args = array_map(static fn ($a) => is_string($a) && PrivateTrip::validDate($a) ? tanggal($a) : $a, $e['args']);
+
+            return lang('Site.' . $e['key'], $args, $lang);
+        } finally {
+            site_lang($prev);
+        }
     }
 
     /** One rule error from CustomTrip as a sentence in the page language (hours with a decimal comma in Indonesian). */
@@ -815,6 +919,7 @@ class Trips
             'meals_per_day' => min(3, max(0, (int) ($p['mealsPerDay'] ?? 0))), 'art' => mb_substr((string) ($p['art'] ?? ''), 0, 20),
             'image' => self::checkImage((string) ($p['image'] ?? '')),
             'allow_self_ticket' => empty($p['allowSelfTicket']) ? 0 : 1, 'published' => empty($p['published']) ? 0 : 1,
+            'private_cfg' => json_encode(self::privateCfg((array) ($p['private'] ?? []), max(0, (int) ($p['landPrice'] ?? 0)))),
             'includes' => json_encode(self::lines($p['includes'] ?? [])), 'excludes' => json_encode(self::lines($p['excludes'] ?? [])),
             'includes_en' => json_encode(self::lines($p['includesEn'] ?? [])), 'excludes_en' => json_encode(self::lines($p['excludesEn'] ?? [])),
             'itinerary' => json_encode($itinerary, JSON_UNESCAPED_UNICODE), 'meeting_point' => self::str($p['meetingPoint'] ?? '', 255),
@@ -954,14 +1059,15 @@ class Trips
             $cs = $cities[$r['id']] ?? [];
 
             return [
-                'id' => $r['id'], 'name' => $r['name'], 'nameEn' => $r['name_en'], 'direction' => $r['direction'], 'active' => (bool) $r['active'],
+                'id' => $r['id'], 'name' => $r['name'], 'nameEn' => $r['name_en'], 'iso2' => (string) ($r['iso2'] ?? ''), 'direction' => $r['direction'], 'active' => (bool) $r['active'],
                 'image' => $r['image'], 'desc' => (string) $r['description'], 'descEn' => (string) $r['description_en'], 'ticketPrice' => (int) $r['ticket_price'],
                 'minDays' => (int) $r['min_days'], 'maxDays' => (int) $r['max_days'], 'minPax' => (int) $r['min_pax'], 'leadDays' => (int) $r['lead_days'],
                 'maxHoursDay' => (float) $r['max_hours_day'], 'maxSpotsDay' => (int) $r['max_spots_day'], 'longLegHours' => (float) $r['long_leg_hours'],
                 'longLegMode' => $r['long_leg_mode'], 'travelDaySpots' => (int) $r['travel_day_spots'], 'twoRegionDays' => (int) $r['two_region_days'],
-                'regions' => array_map(static fn ($x) => ['id' => $x['id'], 'name' => $x['name'], 'nameEn' => $x['name_en']], $regions[$r['id']] ?? []),
+                'regions' => array_map(static fn ($x) => ['id' => $x['id'], 'name' => $x['name'], 'nameEn' => $x['name_en'], 'geoCode' => (string) ($x['geo_code'] ?? '')], $regions[$r['id']] ?? []),
                 'cities' => array_map(static fn ($x) => ['id' => $x['id'], 'regionId' => $x['region_id'], 'name' => $x['name'], 'nameEn' => $x['name_en'],
-                    'intlAirport' => (bool) $x['intl_airport'], 'airport' => (string) $x['airport'], 'dayPrice' => (int) $x['day_price']], $cs),
+                    'intlAirport' => (bool) $x['intl_airport'], 'airport' => (string) $x['airport'], 'dayPrice' => (int) $x['day_price'],
+                    'geoId' => isset($x['geo_id']) ? (int) $x['geo_id'] : null, 'lat' => isset($x['lat']) ? (float) $x['lat'] : null, 'lon' => isset($x['lon']) ? (float) $x['lon'] : null], $cs),
                 'spots' => array_merge([], ...array_map(static fn ($c) => array_map(static fn ($x) => ['id' => $x['id'], 'cityId' => $x['city_id'], 'name' => $x['name'],
                     'nameEn' => $x['name_en'], 'hours' => (float) $x['hours'], 'price' => (int) $x['price']], $spots[$c['id']] ?? []), $cs)),
                 'legs' => array_map(static fn ($x) => ['a' => $x['city_a'], 'b' => $x['city_b'], 'hours' => (float) $x['hours'], 'price' => (int) $x['price'],
@@ -1021,7 +1127,7 @@ class Trips
             throw new TripException('Dua wilayah: isi lama trip minimal 2 hari, atau 0 kalau selalu satu wilayah.');
         }
         $row = [
-            'name' => $name, 'name_en' => self::str($in['nameEn'] ?? '', 80), 'direction' => ($in['direction'] ?? '') === 'in' ? 'in' : 'out',
+            'name' => $name, 'name_en' => self::str($in['nameEn'] ?? '', 80), 'iso2' => preg_match('/^[A-Z]{2}$/', (string) ($in['iso2'] ?? '')) ? $in['iso2'] : '', 'direction' => ($in['direction'] ?? '') === 'in' ? 'in' : 'out',
             'active' => empty($in['active']) ? 0 : 1, 'image' => self::checkImage((string) ($in['image'] ?? '')),
             'description' => self::str($in['desc'] ?? '', 2000), 'description_en' => self::str($in['descEn'] ?? '', 2000),
             'ticket_price' => max(0, (int) ($in['ticketPrice'] ?? 0)), 'min_days' => $minDays, 'max_days' => $maxDays,
@@ -1045,7 +1151,8 @@ class Trips
             if (isset($regions[$rid])) {
                 throw new TripException('Ada wilayah ganda.');
             }
-            $regions[$rid] = ['id' => $rid, 'country_id' => $id, 'position' => count($regions), 'name' => $rn, 'name_en' => self::str($r['nameEn'] ?? '', 120)];
+            $regions[$rid] = ['id' => $rid, 'country_id' => $id, 'position' => count($regions), 'name' => $rn, 'name_en' => self::str($r['nameEn'] ?? '', 120),
+                'geo_code' => preg_match('/^[A-Z]{2}\.[\w-]{1,20}$/', (string) ($r['geoCode'] ?? '')) ? $r['geoCode'] : ''];
         }
         if (! $regions) {
             throw new TripException('Tambahkan minimal satu wilayah.');
@@ -1069,7 +1176,10 @@ class Trips
                 throw new TripException("Kode bandara {$cn} harus 3 huruf, misalnya PEK.");
             }
             $cities[$cid] = ['id' => $cid, 'country_id' => $id, 'region_id' => (string) $c['regionId'], 'position' => count($cities), 'name' => $cn,
-                'name_en' => self::str($c['nameEn'] ?? '', 120), 'intl_airport' => empty($c['intlAirport']) ? 0 : 1, 'airport' => $ap, 'day_price' => max(0, (int) ($c['dayPrice'] ?? 0))];
+                'name_en' => self::str($c['nameEn'] ?? '', 120), 'intl_airport' => empty($c['intlAirport']) ? 0 : 1, 'airport' => $ap, 'day_price' => max(0, (int) ($c['dayPrice'] ?? 0)),
+                // link to the free city list (GeoNames) and its coordinates, for the distance hint in the owner panel
+                'geo_id' => isset($c['geoId']) && is_numeric($c['geoId']) && $c['geoId'] > 0 ? (int) $c['geoId'] : null,
+                'lat' => self::coord($c['lat'] ?? null, 90), 'lon' => self::coord($c['lon'] ?? null, 180)];
         }
         if (! array_filter($cities, static fn ($c) => $c['intl_airport'])) {
             throw new TripException('Minimal satu kota harus punya bandara internasional, karena hari pertama dan terakhir harus di kota seperti itu.');
@@ -1146,6 +1256,11 @@ class Trips
         $this->db->transComplete();
     }
 
+    private static function coord($v, int $max): ?float
+    {
+        return is_numeric($v) && abs((float) $v) <= $max ? round((float) $v, 5) : null;
+    }
+
     /** Removes the regions, cities, attractions and travel times of one country (children first, so no foreign key is in the way). */
     private function clearCustomCountry(string $id): void
     {
@@ -1205,6 +1320,7 @@ class Trips
             if ($b['kind'] !== 'private' || ! in_array($b['status'], self::CANCELLABLE, true) || $b['paid_at']) {
                 throw new TripException('Harga final hanya untuk private trip yang belum dibayar.', 409);
             }
+            $this->checkPrivateStillFree($b);
             $now = date('Y-m-d H:i:s');
             $this->db->table('bookings')->where('id', $id)->update(['total' => $total, 'dp_amount' => $total, 'status' => 'menunggu_pembayaran',
                 'expires_at' => date('Y-m-d H:i:s', time() + $this->settings()['payExpiryHours'] * 3600), 'pay_token' => null, 'pay_token_until' => null, 'updated_at' => $now]);
@@ -1215,7 +1331,30 @@ class Trips
         }
     }
 
-    /** Owner turns down a custom trip request that is not paid; the reason is shown to the customer on the booking page. */
+    /**
+     * Before the owner approves a private trip of a package: the date must still be free (another group may have been
+     * approved for the same days since the request came in). Custom trips have no package and are not checked here.
+     */
+    private function checkPrivateStillFree(array $b): void
+    {
+        $q = json_decode($b['quote'] ?: '{}', true) ?: [];
+        if (empty($q['private']) || ! $b['package_id']) {
+            return;
+        }
+        $row = $this->db->query('SELECT * FROM packages WHERE id = ? FOR UPDATE', [$b['package_id']])->getRowArray(); // one approval at a time per package
+        if (! $row) {
+            return;
+        }
+        $pkg = ['days' => (int) ($q['days'] ?? $row['days']), 'private' => PrivateTrip::cfg($row['private_cfg'])];
+        $max = $pkg['private']['groups'];
+        helper('trip');
+        if ($max > 0 && PrivateTrip::taken($pkg, $b['date'], $this->privateBusy($b['package_id'], $b['id'])) >= $max) {
+            throw new TripException('Tanggal ' . tanggal($b['date']) . ' sudah terisi rombongan private lain yang disetujui untuk paket ini (batas ' . $max
+                . ' rombongan sekaligus). Tolak permintaan ini atau ubah batasnya di menu Private trip.', 409);
+        }
+    }
+
+    /** Owner turns down a custom trip or private trip request that is not paid; the reason is shown to the customer on the booking page. */
     public function rejectRequest(string $id, string $reason): void
     {
         $reason = trim($reason);
@@ -1229,7 +1368,7 @@ class Trips
                 throw new TripException('Pesanan tidak ditemukan.', 404);
             }
             if ($b['kind'] !== 'private' || ! in_array($b['status'], self::CANCELLABLE, true) || $b['paid_at']) {
-                throw new TripException('Hanya permintaan custom trip yang belum dibayar yang bisa ditolak.', 409);
+                throw new TripException('Hanya permintaan custom trip atau private trip yang belum dibayar yang bisa ditolak.', 409);
             }
             $this->db->table('bookings')->where('id', $id)->update(['status' => 'dibatalkan', 'owner_note' => $reason, 'pay_token' => null, 'pay_token_until' => null,
                 'updated_at' => date('Y-m-d H:i:s')]);

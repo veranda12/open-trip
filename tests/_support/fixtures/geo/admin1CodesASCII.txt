@@ -1,0 +1,7 @@
+CN.22	Beijing	Beijing	2038349
+CN.23	Shanghai	Shanghai	1796231
+CN.26	Shaanxi	Shaanxi	1796480
+KR.11	Seoul	Seoul	1835847
+KR.17	Jeju-do	Jeju-do	1846265
+ID.04	Jakarta	Jakarta	1642907
+bad line without code

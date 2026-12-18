@@ -20,6 +20,8 @@ else:
     $ds      = array_values(array_filter(array_map(static fn ($id) => $byId[$id] ?? null, $p['destIds'])));
     $q       = $firstOpen ? Trips::quoteOpen($p, $firstOpen, 1, 'owner') : null;
     $self    = e((string) current_url(true));
+    $pv      = $p['private']['enabled'] ? $p['private'] : null;
+    $pvMode  = ! empty($pvMode);
     // one requirements text per country (first destination of that country that has one)
     $reqs = [];
     foreach ($ds as $d) {
@@ -28,7 +30,7 @@ else:
         }
     }
 ?>
-  <div class="detail-cover"><?= cover($p, $dests, null, true) ?><div class="wrap"><span class="badge"><?= t('openTrip') ?></span> <span class="badge badge-sky"><?= dir_long($p['direction']) ?></span><h1><?= e($p['title']) ?></h1><div><?= e($p['origin']) ?> → <?= e(implode(' · ', dest_names($p, $byId))) ?></div>
+  <div class="detail-cover"><?= cover($p, $dests, null, true) ?><div class="wrap"><span class="badge"><?= t('openTrip') ?></span> <span class="badge badge-sky"><?= dir_long($p['direction']) ?></span><?php if ($pv): ?> <span class="badge badge-sea"><?= t('pvAvailable') ?></span><?php endif ?><h1><?= e($p['title']) ?></h1><div><?= e($p['origin']) ?> → <?= e(implode(' · ', dest_names($p, $byId))) ?></div>
 <?php if ($me): ?><button type="button" class="fav-btn" id="fav" data-id="<?= e($p['id']) ?>" aria-pressed="<?= $fav ? 'true' : 'false' ?>"><svg width="18" height="18" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><path d="M12 20s-7.5-4.6-9.2-9.3C1.6 7.2 3.6 4 7 4c2 0 3.5 1.1 5 3 1.5-1.9 3-3 5-3 3.4 0 5.4 3.2 4.2 6.7C19.5 15.4 12 20 12 20z"/></svg><span><?= t($fav ? 'favAdded' : 'favAdd') ?></span></button>
 <?php else: ?><a class="fav-btn" href="<?= login_url() ?>"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><path d="M12 20s-7.5-4.6-9.2-9.3C1.6 7.2 3.6 4 7 4c2 0 3.5 1.1 5 3 1.5-1.9 3-3 5-3 3.4 0 5.4 3.2 4.2 6.7C19.5 15.4 12 20 12 20z"/></svg><span><?= t('favAdd') ?></span></a>
 <?php endif ?></div></div>
@@ -65,6 +67,10 @@ else:
 <?php endif ?>
     </div>
     <aside class="book" id="book">
+<?php if ($pv): ?>
+      <div class="seg book-tabs" role="group" aria-label="<?= e(t('pvTabsAria')) ?>"><button type="button" data-bmode="open" aria-pressed="<?= $pvMode ? 'false' : 'true' ?>"><?= t('pvTabOpen') ?></button><button type="button" data-bmode="private" aria-pressed="<?= $pvMode ? 'true' : 'false' ?>"><?= t('pvTabPrivate') ?></button></div>
+<?php endif ?>
+      <div id="openbox"<?= $pvMode ? ' hidden' : '' ?>>
       <h2><?= t('bookTitle') ?></h2>
       <div class="field"><span><?= t('qtyLabel') ?></span><div class="stepper"><button type="button" data-q="-1" aria-label="<?= e(t('minus')) ?>">−</button><output id="qty">1</output><button type="button" data-q="1" aria-label="<?= e(t('plus')) ?>">+</button></div><small class="muted"><?= t('qtyHint') ?></small></div>
       <div class="field"><span><?= t('ticketLabel') ?></span><div class="radio-cards">
@@ -87,6 +93,44 @@ else:
 <?php else: ?>
       <a class="btn btn-sun btn-block" href="<?= login_url('#book') ?>"><?= t('loginToBook') ?></a>
       <p class="note" style="margin-top:10px"><?= t('noAccount') ?> <a href="<?= login_url('#book', 'daftar') ?>"><?= t('toRegister') ?></a></p>
+<?php endif ?>
+      </div>
+<?php if ($pv):
+    $pvFirst = \App\Libraries\PrivateTrip::addDays(Trips::today(), $pv['leadDays']);
+    $pvQ     = \App\Libraries\PrivateTrip::quote($p, ['pax' => $pv['minPax'], 'ticketMode' => 'owner']);
+?>
+      <div id="pvbox" data-min="<?= $pv['minPax'] ?>" data-max="<?= $pv['maxPax'] ?>"<?= $pvMode ? '' : ' hidden' ?>>
+        <h2><?= t('pvBoxTitle') ?></h2>
+        <p class="muted pv-lead"><?= t('pvBoxLead') ?></p>
+        <ul class="pv-rules">
+          <li><?= t('pvRuleLead', [$pv['leadDays'], tanggal($pvFirst)]) ?></li>
+          <li><?= t('pvRulePax', [$pv['minPax'], $pv['maxPax']]) ?></li>
+          <?php if ($pv['surcharge']): ?><li><?= t('pvRuleExtra', [rupiah($pv['surcharge'])]) ?></li><?php endif ?>
+          <?php foreach ($pv['blackout'] as $bo): ?><li><?= t('pvRuleBlock', [tanggal($bo['from']), tanggal($bo['to'])]) ?></li><?php endforeach ?>
+        </ul>
+        <label class="field"><span><?= t('startDate') ?></span><input class="input" type="date" id="pvdate" min="<?= $pvFirst ?>"></label>
+        <div class="field"><span><?= t('pvPaxLabel', [$pv['minPax'], $pv['maxPax']]) ?></span><div class="stepper"><button type="button" data-pq="-1" aria-label="<?= e(t('minus')) ?>">−</button><output id="pvpax"><?= $pv['minPax'] ?></output><button type="button" data-pq="1" aria-label="<?= e(t('plus')) ?>">+</button></div></div>
+        <div class="field"><span><?= t('ticketLabel') ?></span><div class="radio-cards">
+          <label class="radio-card"><input type="radio" name="pvmode" value="owner" checked><div><strong><?= t('byUs') ?></strong><small><?= t('byUsHint') ?></small></div></label>
+          <?php if ($p['allowSelfTicket']): ?><label class="radio-card"><input type="radio" name="pvmode" value="self"><div><strong><?= t('self') ?></strong><small><?= t('selfHint') ?></small></div></label><?php endif ?>
+        </div></div>
+        <button type="button" class="btn btn-line btn-block" id="pvcheck"><?= t('pvCheck') ?></button>
+        <p class="pv-avail" id="pvavail" role="status" hidden></p>
+        <div class="breakdown" id="pvbd"><?= private_breakdown($pvQ) ?></div>
+<?php if ($me): ?>
+        <form id="pvform" novalidate>
+          <label class="field"><span><?= t('name') ?></span><input class="input" name="name" autocomplete="name" value="<?= e($me['name']) ?>" required></label>
+          <label class="field"><span><?= t('wa') ?></span><input class="input" name="wa" type="tel" inputmode="tel" autocomplete="tel" value="<?= e($me['wa']) ?>" required></label>
+          <label class="field"><span><?= t('emailOpt') ?></span><input class="input" name="email" type="email" autocomplete="email" value="<?= e($me['email']) ?>"></label>
+          <label class="field"><span><?= t('note') ?></span><textarea class="input" name="note" rows="3" maxlength="2000" placeholder="<?= e(t('pvNotePh')) ?>"></textarea></label>
+          <button class="btn btn-sun btn-block" type="submit" disabled><?= t('pvSend') ?></button>
+          <p class="note" style="margin-top:10px"><?= t('pvApprovalNote') ?></p>
+        </form>
+<?php else: ?>
+        <a class="btn btn-sun btn-block" href="<?= login_url('?mode=private#book') ?>"><?= t('loginToRequest') ?></a>
+        <p class="note" style="margin-top:10px"><?= t('noAccount') ?> <a href="<?= login_url('?mode=private#book', 'daftar') ?>"><?= t('toRegister') ?></a></p>
+<?php endif ?>
+      </div>
 <?php endif ?>
     </aside>
   </div>

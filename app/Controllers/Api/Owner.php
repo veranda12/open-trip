@@ -8,6 +8,7 @@ use App\Libraries\Mailer;
 use App\Libraries\Notify;
 use App\Libraries\Totp;
 use App\Libraries\Flights;
+use App\Libraries\Geo;
 use App\Libraries\Trips;
 
 /** Owner panel endpoints. Everything except login is behind the ownerauth filter (see Config/Routes.php). */
@@ -121,6 +122,45 @@ class Owner extends BaseApi
     public function deleteCustom(string $id)
     {
         return $this->attempt(fn () => $this->done(fn (Trips $t) => $t->deleteCustomCountry($id)));
+    }
+
+    /**
+     * Free world list for the custom trip masters (GeoNames + OurAirports, imported by `php spark geo:import`).
+     * GET owner/geo?q=            countries (name, Indonesian name, ISO codes, capital, number of cities)
+     * GET owner/geo/CN/regions    provinces/states of a country
+     * GET owner/geo/CN/cities?q=&region=&limit=&offset=   cities, biggest first, with a suggested airport code
+     * Answers ready:false (and how to fill it) while the tables are empty.
+     */
+    public function geo()
+    {
+        return $this->attempt(function () {
+            $g = new Geo();
+            if (! $g->ready()) {
+                return $this->ok(['ready' => false, 'howTo' => 'php spark geo:import', 'credit' => Geo::CREDIT, 'countries' => []]);
+            }
+
+            return $this->ok(['ready' => true, 'credit' => Geo::CREDIT, 'countries' => $g->countries((string) $this->request->getGet('q'))]);
+        });
+    }
+
+    public function geoRegions(string $iso)
+    {
+        return $this->attempt(fn () => $this->ok(['regions' => (new Geo())->regions($this->iso($iso))]));
+    }
+
+    public function geoCities(string $iso)
+    {
+        return $this->attempt(fn () => $this->ok((new Geo())->cities($this->iso($iso), mb_substr((string) $this->request->getGet('q'), 0, 80),
+            (string) $this->request->getGet('region'), (int) ($this->request->getGet('limit') ?: 50), (int) $this->request->getGet('offset'))));
+    }
+
+    private function iso(string $iso): string
+    {
+        if (! preg_match('/^[A-Za-z]{2}$/', $iso)) {
+            throw new \App\Libraries\TripException('Kode negara harus 2 huruf, misalnya CN.', 404);
+        }
+
+        return strtoupper($iso);
     }
 
     public function customDemo()

@@ -10,6 +10,9 @@ else:
     $active = ! in_array($b['status'], ['dibatalkan', 'kedaluwarsa'], true);
     if ($b['kind'] === 'open') {
         $lines = '<div><span>' . t('bPackage') . '</span><span>' . e($b['title']) . '</span></div><div><span>' . t('bDepart') . '</span><span>' . tanggal($b['date']) . '</span></div><div><span>' . t('bQty') . '</span><span>' . $b['qty'] . '</span></div><div><span>' . t('ticketLabel') . "</span><span>{$mode}</span></div>";
+    } elseif (! empty($q['private'])) {
+        // private trip of a package: same itinerary as the open trip, own date and own group
+        $lines = '<div><span>' . t('bPackage') . '</span><span>' . e(preg_replace('/^Private · /u', '', $b['title'])) . '</span></div><div><span>' . t('bType') . '</span><span>' . t('bPrivPkg') . '</span></div><div><span>' . t('date') . '</span><span>' . ($b['date'] ? date_range($b['date'], (int) $q['days']) : '-') . '</span></div><div><span>' . t('bPax') . '</span><span>' . $b['pax'] . '</span></div><div><span>' . t('ticketLabel') . "</span><span>{$mode}</span></div>";
     } else {
         // custom trip: the country and the day plan are kept in the quote; older private trips list their destinations
         $names = ! empty($q['custom']) ? (string) ($q['country'] ?? '') : implode(', ', array_map(static fn ($x) => $byId[$x]['name'] ?? '', $b['destIds']));
@@ -21,7 +24,7 @@ else:
     $estimate = $b['kind'] === 'private' && $b['status'] === 'permintaan';
     $final    = $b['kind'] === 'private' && ! $estimate;
 ?><div class="wrap" style="max-width:640px"><div class="page-head"><span class="badge badge-sea"><?= e(t('status')[$b['status']] ?? $b['status']) ?></span><h1 style="margin-top:10px"><?= t('bookingH1', [e($b['id'])]) ?></h1><p class="muted"><?= t('keepCode') ?></p></div>
-    <div class="block"><div class="breakdown" style="border-top:0;margin-top:0"><?= $lines ?><?php if (! $final): ?><div><span><?= t('bLand') ?></span><span><?= rupiah($q['land'] ?? 0) ?></span></div><div><span><?= t('bTickets') ?></span><span><?= rupiah($q['tickets'] ?? 0) ?></span></div><?php endif ?>
+    <div class="block"><div class="breakdown" style="border-top:0;margin-top:0"><?= $lines ?><?php if (! $final): ?><div><span><?= t('bLand') ?></span><span><?= rupiah($q['land'] ?? 0) ?></span></div><div><span><?= t('bTickets') ?></span><span><?= rupiah($q['tickets'] ?? 0) ?></span></div><?php if (! empty($q['surcharge'])): ?><div><span><?= t('pvSurchargeLine') ?></span><span><?= rupiah($q['surcharge']) ?></span></div><?php endif ?><?php endif ?>
       <?php if ($b['discount']): ?><div><span><?= t('discount', [e($b['promoCode'])]) ?></span><span>− <?= rupiah($b['discount']) ?></span></div><?php endif ?>
       <?php if ($b['pointsUsed']): ?><div><span><?= t('pointsOffLine') ?></span><span>− <?= rupiah($b['pointsUsed']) ?></span></div><?php endif ?>
       <div class="total"><span><?= $estimate ? t('estTotal') : ($final ? t('finalTotal') : t('total')) ?></span><span><?= rupiah($b['total']) ?></span></div>

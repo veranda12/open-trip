@@ -207,6 +207,36 @@ function trip_card(array $p, array $dests): string
     </div></a>';
 }
 
+/**
+ * One long card of the private trip list (app/Views/pages/privates.php): photo, place, name, length and rating,
+ * the group rules as chips, and the price per person with a button to the package's private form.
+ * $p carries 'pv' from Pages::privates (price, strike, country, names, rating).
+ */
+function private_card(array $p, array $dests): string
+{
+    $c    = $p['private'];
+    $href = u('trip/' . rawurlencode($p['id'])) . '?mode=private#book';
+    $rate = $p['pv']['rating'] ? '<span class="pd-rate">★ ' . number_format($p['pv']['rating'][0], 1, site_lang() === 'en' ? '.' : ',', '') . ' <small>(' . $p['pv']['rating'][1] . ')</small></span>' : '';
+    $pin  = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M12 21s-7-6.2-7-11.5a7 7 0 0 1 14 0C19 14.8 12 21 12 21z"/><circle cx="12" cy="9.5" r="2.5"/></svg>';
+    $clk  = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>';
+    $cal  = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/></svg>';
+    $from = \App\Libraries\PrivateTrip::addDays(Trips::today(), $c['leadDays']);
+    $chips = '<span>' . t('pvChipFrom', [tanggal($from)]) . '</span><span>' . t('pvChipPax', [$c['minPax'], $c['maxPax']]) . '</span>'
+        . ($c['surcharge'] ? '<span>' . t('pvChipExtra', [rupiah($c['surcharge'])]) . '</span>' : '');
+
+    return '<article class="pd pd-lg">
+      <a class="pd-img" href="' . $href . '" tabindex="-1" aria-hidden="true">' . cover($p, $dests) . ($p['pv']['strike'] ? '<span class="pd-promo">' . t('pvPromo') . '</span>' : '') . '</a>
+      <div class="pd-body">
+        <div class="pd-loc">' . $pin . ' ' . e($p['pv']['country']) . ($p['pv']['names'] ? ' · ' . e(implode(', ', $p['pv']['names'])) : '') . '</div>
+        <h3><a href="' . $href . '">' . e($p['title']) . '</a></h3>
+        <div class="pd-meta"><span>' . $clk . ' ' . nights($p['days']) . '</span><span class="badge">' . t('pvBadge') . '</span>' . $rate . '</div>
+        <div class="pd-chips">' . $cal . $chips . '</div>
+      </div>
+      <div class="pd-side"><small>' . t('pvFromLabel') . '</small>' . ($p['pv']['strike'] ? '<s class="pd-strike">' . rupiah($p['pv']['strike']) . '</s>' : '')
+        . '<strong>' . rupiah($p['pv']['price']) . '</strong><small>' . t('pvPerPerson') . '</small><a class="btn btn-line btn-sm" href="' . $href . '">' . t('pvMore') . ' <span aria-hidden="true">↗</span></a></div>
+    </article>';
+}
+
 function dest_tile(array $d, array $published, array $dests): string
 {
     $n = count(array_filter($published, static fn ($p) => in_array($d['id'], $p['destIds'], true)));
@@ -355,6 +385,25 @@ function open_breakdown(array $q, string $date, int $discount, ?string $code, in
       <div><span>' . t('payFullLine') . '</span><span>' . rupiah($payable) . '</span></div>';
 
     return $h;
+}
+
+/** Estimate of a private trip (same markup as privateBreakdown() in public/js/app.js). The owner sends the final price. */
+function private_breakdown(array $q, string $date = ''): string
+{
+    $h = '
+      <div><span>' . t('landX', [rupiah($q['landUnit']), $q['pax']]) . '</span><span>' . rupiah($q['land']) . '</span></div>
+      <div><span>' . ($q['ticketMode'] === 'self' ? t('ticketSelf') : t('ticketX', [rupiah($q['ticket']), $q['pax']])) . '</span><span>' . rupiah($q['tickets']) . '</span></div>';
+    if ($q['surcharge']) {
+        $h .= '
+      <div><span>' . t('pvSurchargeLine') . '</span><span>' . rupiah($q['surcharge']) . '</span></div>';
+    }
+    if ($date !== '') {
+        $h .= '
+      <div class="muted"><span>' . t('date') . '</span><span>' . date_range($date, (int) $q['days']) . '</span></div>';
+    }
+
+    return $h . '
+      <div class="total"><span>' . t('estTotal') . '</span><span>' . rupiah($q['total']) . '</span></div>';
 }
 
 /** Round profile picture of a customer: the uploaded photo, else the first letter of the name. */

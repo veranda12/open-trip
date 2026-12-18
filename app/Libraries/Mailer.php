@@ -52,6 +52,10 @@ class Mailer
                     // custom trip: the country, then the cities in the order of the plan
                     $cities = array_values(array_unique(array_column((array) ($q['itinerary'] ?? []), 'city')));
                     $dests  = trim((string) ($q['country'] ?? '') . ($cities ? ': ' . implode(', ', $cities) : ''));
+                } elseif (! empty($q['private']) && $b['package_id']) {
+                    // private trip of a package: the package, then its destinations
+                    $pkg   = $trips->packages(null, (string) $b['package_id'])[0] ?? null;
+                    $dests = $pkg ? (($lang === 'en' && ($pkg['titleEn'] ?? '') !== '' ? $pkg['titleEn'] : $pkg['title']) . ($dests !== '' ? ': ' . $dests : '')) : $dests;
                 }
                 $set   = $trips->settings();
                 // the account that owns the booking (it may differ from the address the email goes to)
