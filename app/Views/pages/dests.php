@@ -11,7 +11,7 @@ $dests = $state['destinations'];
 $dir   = service('request')->getGet('dir') === 'in' ? 'in' : 'out';
 $trips = static fn ($d) => count(array_filter($published, static fn ($p) => in_array($d['id'], $p['destIds'], true)));
 $first = current(array_filter($dests, static fn ($d) => $d['direction'] === $dir)) ?: ($dests[0] ?? null);
-$meta  = static fn ($d) => t('nTrips', [$trips($d)]) . ($d['privatePrice'] ? ' Â· ' . t('dxFrom', [rupiah($d['privatePrice'])]) : '');
+$meta  = static fn ($d) => t('nTrips', [$trips($d)]);
 ?>
 <section class="dx" id="dx" data-dir="<?= $dir ?>">
   <div class="dx-bg" aria-hidden="true">
@@ -28,7 +28,7 @@ $meta  = static fn ($d) => t('nTrips', [$trips($d)]) . ($d['privatePrice'] ? ' Â
       <h2 class="dx-name" id="dx-name"><?= e($first['name']) ?></h2>
       <p class="dx-desc" id="dx-desc"><?= e($first['desc']) ?></p>
       <p class="dx-meta" id="dx-meta"><?= $meta($first) ?></p>
-      <div class="dx-cta"><a class="btn btn-sun" id="dx-go" href="<?= u('trip?dest=' . rawurlencode($first['id'])) ?>"><?= t('dxSeeTrips') ?></a><a class="btn dx-ghost" id="dx-priv" href="<?= u('private?dir=' . $first['direction']) ?>"><?= t('dxPrivate') ?></a></div>
+      <div class="dx-cta"><a class="btn btn-sun" id="dx-go" href="<?= u('trip?dest=' . rawurlencode($first['id'])) ?>"><?= t('dxSeeTrips') ?></a><a class="btn dx-ghost" id="dx-priv" href="<?= u('custom-trip?dir=' . $first['direction']) ?>"><?= t('dxPrivate') ?></a></div>
     </div>
     <?php endif ?>
     <div class="dx-railbox">

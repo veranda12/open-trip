@@ -22,7 +22,6 @@ if ($dest) {
           <dl class="tp-facts">
             <div><dt><?= t('tpTrips') ?></dt><dd><?= count($list) ?></dd></div>
             <?php if ($price): ?><div><dt><?= t('tpFrom') ?></dt><dd><?= rupiah($price) ?></dd></div><?php endif ?>
-            <div><dt><?= t('tpPrivate') ?></dt><dd><?= $dest['privatePrice'] ? rupiah($dest['privatePrice']) : '-' ?></dd></div>
           </dl>
         </div>
         <div class="tp-photo"><img src="<?= e($dest['bg']) ?>" alt="<?= e($dname) ?>" fetchpriority="high" decoding="async"></div>
@@ -40,6 +39,6 @@ if ($dest) {
       <label class="field"><span><?= t('fltSort') ?></span><select class="input" name="sort"><option value="date"><?= t('sortDate') ?></option><option value="price" <?= $f['sort'] === 'price' ? 'selected' : '' ?>><?= t('sortPrice') ?></option></select></label>
       <?= $f['dest'] ? '<input type="hidden" name="dest" value="' . e($f['dest']) . '">' : '' ?>
     </form>
-    <?php if ($list): ?><div class="cards"><?php foreach ($list as $p) echo trip_card($p, $state['destinations']) ?></div><?php else: ?><div class="empty"><p><?= t('noMatch') ?></p><a class="btn btn-line" href="<?= u('private') ?>"><?= t('tryPrivate') ?></a></div><?php endif ?>
+    <?php if ($list): ?><div class="cards"><?php foreach ($list as $p) echo trip_card($p, $state['destinations']) ?></div><?php else: ?><div class="empty"><p><?= t('noMatch') ?></p><a class="btn btn-line" href="<?= u('custom-trip') ?>"><?= t('tryPrivate') ?></a></div><?php endif ?>
     <div style="height:60px"></div></div>
 <?php $this->endSection() ?>

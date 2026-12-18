@@ -58,12 +58,12 @@ class Payments
             }
             $attempt = (int) $b['pay_attempt'] + 1;
             $orderId = $b['id'] . '-' . $attempt;
-            $name    = mb_substr(trim(($b['kind'] === 'private' ? 'Private trip ' . $b['id'] : $b['title']) . ' ' . ($b['date'] ? date('d-m-Y', strtotime($b['date'])) : '')), 0, 50);
+            $name    = mb_substr(trim(($b['kind'] === 'private' ? ((string) $b['title'] !== '' ? $b['title'] : 'Custom trip ' . $b['id']) : $b['title']) . ' ' . ($b['date'] ? date('d-m-Y', strtotime($b['date'])) : '')), 0, 50);
             $url     = base_url(($lang === 'en' ? 'en/' : '') . 'pesanan/' . $b['id']);
             try {
                 $snap = $this->midtrans->createSnap([
                     'transaction_details' => ['order_id' => $orderId, 'gross_amount' => (int) $b['total']],
-                    'item_details'        => [['id' => (string) ($b['package_id'] ?: 'private'), 'price' => (int) $b['total'], 'quantity' => 1, 'name' => $name]],
+                    'item_details'        => [['id' => (string) ($b['package_id'] ?: 'custom'), 'price' => (int) $b['total'], 'quantity' => 1, 'name' => $name]],
                     'customer_details'    => ['first_name' => mb_substr($b['name'], 0, 50), 'email' => (string) $b['email'], 'phone' => (string) $b['wa']],
                     'expiry'              => ['start_time' => date('Y-m-d H:i:s O', $now), 'unit' => 'minute', 'duration' => $minutes],
                     'callbacks'           => ['finish' => $url],

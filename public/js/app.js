@@ -1,8 +1,9 @@
 // Pages are rendered by CodeIgniter (app/Views/pages). This file adds the interactive parts on top:
-// intro, finder and filters, booking widget, private-trip builder, toasts, modals, and the owner panel.
+// intro, finder and filters, booking widget, custom trip builder, toasts, modals, and the owner panel.
 import * as S from './store.js';
 import { posterSVG } from './posters.js';
 import { runIntro } from './intro.js';
+import * as CT from './customtrip.js';
 
 const $ = (sel, el = document) => el.querySelector(sel);
 const $$ = (sel, el = document) => [...el.querySelectorAll(sel)];
@@ -449,7 +450,7 @@ function initDests() {
     $('#dx-desc').textContent = c.dataset.desc;
     $('#dx-meta').textContent = c.dataset.meta;
     $('#dx-go').href = c.href;
-    $('#dx-priv').href = S.P() + 'private?dir=' + c.dataset.dir;
+    $('#dx-priv').href = S.P() + 'custom-trip?dir=' + c.dataset.dir;
     copy.classList.remove('dx-swap'); void copy.offsetWidth; copy.classList.add('dx-swap');
     // load the new photo into the hidden layer first, then cross-fade (a fast swipe keeps only the last pick)
     const mine = ++token, back = imgs[1 - front];
@@ -497,118 +498,172 @@ function initDests() {
   near();
 }
 
-// ---------- private trip builder (first view comes from the server, redraws happen here) ----------
-function initPrivate() {
+// ---------- custom trip builder (first view comes from the server, redraws happen here) ----------
+// One country, one city per day. The rules live in customtrip.js and are checked again on the server.
+function initCustom() {
   const s = S.load();
-  const minPax = Math.max(1, Number(s.settings.privateMinPax) || 1);
-  const perDay = Number(s.settings.privateDestPerDay) || 0; // 0 = no limit (same rule as Trips::createPrivate)
   const me = s.me;
-  const st = { dir: new URLSearchParams(location.search).get('dir') === 'in' ? 'in' : 'out', ids: [], pax: Math.max(minPax, 2), days: 3, mode: 'owner', date: '', q: '', countries: [], maxPrice: null, minRating: 0, sort: 'default' };
-  // destinations of the chosen direction that pass the search box and the filters (same rules as the markup in pages/private.php)
-  const visible = () => {
-    const q = st.q.trim().toLowerCase();
-    return s.destinations.filter((d) => d.direction === st.dir
-      && (!q || `${d.name} ${d.country} ${d.airport || ''}`.toLowerCase().includes(q))
-      && (!st.countries.length || st.countries.includes(d.country))
-      && (st.maxPrice === null || d.privatePrice <= st.maxPrice)
-      && (!st.minRating || (d.rating ?? 0) >= st.minRating))
-      .sort(st.sort === 'rating' ? (a, b) => (b.rating ?? 0) - (a.rating ?? 0) || b.ratingN - a.ratingN
-        : st.sort === 'low' ? (a, b) => a.privatePrice - b.privatePrice : st.sort === 'high' ? (a, b) => b.privatePrice - a.privatePrice : () => 0);
+  const today = S.today();
+  const wrap = $('.wrap[data-want]');
+  const want = wrap ? wrap.dataset.want : '';
+  const st = { dir: new URLSearchParams(location.search).get('dir') === 'in' ? 'in' : 'out', cid: '', days: [], pax: 2, date: '', mode: 'owner' };
+  const countries = () => (s.custom || []).filter((c) => c.direction === st.dir);
+  const country = () => (s.custom || []).find((c) => c.id === st.cid) || null;
+  // hours and other decimals: "4,5" in Indonesian, "4.5" in English, no trailing ",0"
+  const num = (n) => { const r = Math.round(Number(n) * 10) / 10; return String(r).replace('.', S.lang() === 'en' ? '.' : ','); };
+  const fmt = (a) => a.map((x) => (typeof x === 'number' && !Number.isInteger(x) ? num(x) : x));
+  const msg = (e) => T(e.key, ...fmt(e.args));
+  const pick = (id) => {
+    const c = (s.custom || []).find((x) => x.id === id);
+    if (!c) return;
+    st.cid = id; st.days = CT.starter(c); st.pax = Math.max(c.minPax, Math.min(CT.MAX_PAX, st.pax));
+    if (st.date && st.date < CT.earliestDate(c, today)) st.date = '';
   };
-  const num = (n, dec) => n.toFixed(dec).replace('.', S.lang() === 'en' ? '.' : ',');
-  // same markup as private_cards() in app/Helpers/trip_helper.php
-  const cards = (list, full) => !list.length ? `<div class="empty"><p>${T('privNoMatch')}</p></div>` : list.map((d) => {
-    const on = st.ids.includes(d.id);
-    return `<article class="pd${on ? ' is-on' : ''}"><div class="pd-img">${cover(d, d.name)}</div><div class="pd-body"><span class="pd-loc">${esc(d.country)}${d.airport ? ' · ' + esc(d.airport) : ''}</span><h3>${esc(d.name)}</h3>${d.rating !== null ? `<span class="pd-rate">★ ${num(d.rating, 1)} <small>(${d.ratingN})</small></span>` : ''}${d.desc ? `<p class="muted">${esc(d.desc.length > 110 ? d.desc.slice(0, 109) + '…' : d.desc)}</p>` : ''}</div><div class="pd-side"><small>${T('privFrom')}</small>${d.privateStrike > d.privatePrice ? `<s class="pd-strike">${S.rupiah(d.privateStrike)}</s>` : ''}<strong>${S.rupiah(d.privatePrice)}</strong><small>${T('privPerPerson')}</small><button type="button" class="btn ${on ? 'btn-ink' : 'btn-line'} btn-sm pd-pick" data-id="${esc(d.id)}" aria-pressed="${on}"${full && !on ? ' disabled' : ''}>${T(on ? 'privSelected' : 'privSelect')}</button></div></article>`;
-  }).join('');
+
+  // Picking a city in another region moves the other days there too (one region per trip, two on long trips),
+  // so the customer can switch region without being stuck between days that block each other.
+  const moveRegion = (c, i) => {
+    const city = c.cities.find((x) => x.id === st.days[i].cityId);
+    if (!city) return false;
+    const regionOf = (id) => c.cities.find((x) => x.id === id)?.regionId;
+    const keep = new Set([city.regionId]);
+    if (CT.regionsAllowed(c, st.days.length) > 1) {
+      const other = st.days.map((d, j) => (j === i ? null : regionOf(d.cityId))).find((r) => r && r !== city.regionId);
+      if (other) keep.add(other);
+    }
+    let moved = false;
+    st.days.forEach((d, j) => { if (j !== i && d.cityId && !keep.has(regionOf(d.cityId))) { d.cityId = city.id; d.spotIds = []; moved = true; } });
+    if (moved) toast(T('ctMovedRegion', city.name));
+    return moved;
+  };
+
+  const countryList = () => countries().length ? `<div class="ct-countries">${countries().map((c) => `<button type="button" class="ct-country" data-country="${esc(c.id)}" aria-pressed="${c.id === st.cid}">${c.image ? `<img src="${esc(c.image)}" alt="" loading="lazy">` : ''}<span><strong>${esc(c.name)}</strong><small>${T('daysN', c.minDays + '-' + c.maxDays)}</small></span></button>`).join('')}</div>` : `<p class="muted">${T('ctNoCountries')}</p>`;
+
+  const rules = (c) => `<h3>${T('ctRules', esc(c.name))}</h3><ul class="ct-rules">
+    <li>${T('ctRuleDay', num(c.maxHoursDay), c.maxSpotsDay)}</li>
+    <li>${c.twoRegionDays > 0 ? (st.days.length >= c.twoRegionDays ? T('ctRuleRegion2') : T('ctRuleRegion1', c.twoRegionDays)) : T('ctRuleRegionAlways1')}</li>
+    <li>${c.longLegMode === 'block' ? T('ctRuleFarBlock', num(c.longLegHours)) : T('ctRuleFar', num(c.longLegHours), c.travelDaySpots)}</li>
+    <li>${T('ctRuleAirport')}</li>
+    <li>${T('ctRuleLead', c.minDays, c.maxDays, c.minPax, c.leadDays)}</li></ul>`;
+
+  const dayCard = (c, chk, i) => {
+    const plan = { days: st.days, pax: st.pax, date: st.date };
+    const d = st.days[i]; const info = chk.days[i];
+    const errs = chk.errors.filter((e) => e.day === i);
+    // spots already picked on another day
+    const taken = new Map();
+    st.days.forEach((x, j) => { if (j !== i) x.spotIds.forEach((id) => taken.set(id, j)); });
+    const cityOpts = c.regions.map((r) => {
+      const cs = c.cities.filter((x) => x.regionId === r.id);
+      if (!cs.length) return '';
+      return `<optgroup label="${esc(T('ctRegionOf', r.name))}">${cs.map((x) => {
+        const why = CT.cityBlock(c, plan, i, x.id);
+        // another region is allowed: the other days follow it (see moveRegion), so it only gets a hint
+        const soft = why && why.key === 'ctOtherRegion';
+        const label = x.name + (x.intlAirport ? ` · ${T('ctAirportTag')}` : '') + (why ? ` (${soft ? T('ctOtherRegionMove') : msg(why)})` : '');
+        return `<option value="${esc(x.id)}"${x.id === d.cityId ? ' selected' : ''}${why && !soft && x.id !== d.cityId ? ' disabled' : ''}>${esc(label)}</option>`;
+      }).join('')}</optgroup>`;
+    }).join('');
+    const city = info.city;
+    const spots = city ? c.spots.filter((x) => x.cityId === city.id) : [];
+    const used = info.legHours + info.spotHours;
+    return `<article class="ct-day block${errs.length ? ' has-err' : ''}" data-i="${i}">
+      <header class="ct-day-head"><h3>${T('ctDayN', i + 1)}</h3>${info.travelDay ? `<span class="badge">${T('ctTravelDay')}</span>` : ''}</header>${info.leg ? `
+      <p class="ct-leg">${T('ctLegLine', esc(info.leg.from.name), esc(info.leg.mode || ''), num(info.leg.hours))}</p>` : ''}
+      <label class="field"><span>${T('ctCity')}</span><select class="input ct-city" data-i="${i}"><option value="">${T('ctCityPick')}</option>${cityOpts}</select></label>${city ? `
+      <div class="ct-spots"><p class="ct-spots-h">${T('ctSpotsIn', esc(city.name))}</p>${spots.length ? spots.map((x) => {
+        const on = d.spotIds.includes(x.id);
+        const why = on ? null : CT.spotBlock(c, info, x, taken.get(x.id));
+        return `<label class="check-row ct-spot${why ? ' is-off' : ''}"><input type="checkbox" data-i="${i}" data-spot="${esc(x.id)}"${on ? ' checked' : ''}${why ? ' disabled' : ''}><span><strong>${esc(x.name)}</strong><small>${T('ctHoursN', num(x.hours))}${x.price ? ' · ' + T('ctSpotPrice', S.rupiah(x.price)) : ''}${why ? ' · ' + esc(msg(why)) : ''}</small></span></label>`;
+      }).join('') : `<p class="muted">${T('ctNoSpots')}</p>`}</div>
+      <p class="ct-meter${used > c.maxHoursDay ? ' is-over' : ''}">${d.spotIds.length ? T('ctMeter', num(used), num(c.maxHoursDay), info.spots.length, info.maxSpots) : T('ctFreeDay')}</p>` : ''}${errs.map((e) => `
+      <p class="form-error">${esc(msg(e))}</p>`).join('')}
+    </article>`;
+  };
+
   const render = () => {
-    const q = S.quotePrivate(st.ids, st.pax, st.mode, st.days);
-    const limit = perDay * st.days;
-    const full = perDay > 0 && st.ids.length >= limit;
-    const over = perDay > 0 && st.ids.length > limit; // the customer lowered the days after picking
-    const inDir = s.destinations.filter((d) => d.direction === st.dir);
-    const countries = [...new Set(inDir.map((d) => d.country))].sort((x, y) => x.localeCompare(y));
-    const prices = inDir.map((d) => d.privatePrice);
-    const minP = prices.length ? Math.min(...prices) : 0;
-    const maxP = prices.length ? Math.max(...prices) : 0;
-    const list = visible();
-    main.innerHTML = `<div class="wrap">
-    <section class="ph"><img src="${esc(s.settings.privateHero || 'img/private-hero.webp')}" alt="" fetchpriority="high"><div><h1>${T('privH1')}</h1><p>${T('privLead')}</p>
-      <label class="ph-search"><span>${T('privSearchLabel')}</span><input id="pq" type="search" placeholder="${esc(T('privSearchPh'))}" autocomplete="off" value="${esc(st.q)}"></label></div></section>
-    <div class="pv">
+    const c = country();
+    const chk = c ? CT.check(c, { days: st.days, pax: st.pax, date: st.date }, today) : null;
+    const q = c ? CT.quote(c, { days: st.days, pax: st.pax }, st.mode) : null;
+    const general = chk ? chk.errors.filter((e) => e.day === null) : [];
+    const earliest = c ? CT.earliestDate(c, today) : today;
+    main.innerHTML = `<div class="wrap" data-want="">
+    <section class="ph"><img src="${esc(s.settings.privateHero || 'img/private-hero.webp')}" alt="" fetchpriority="high"><div><h1>${T('ctH1')}</h1><p>${T('ctLead')}</p></div></section>
+    <div class="pv ct">
       <aside class="pf block">
-        <h3>${T('fDir')}</h3><div class="seg" role="group"><button type="button" data-dir="out" aria-pressed="${st.dir === 'out'}">${DIR_LONG.out}</button><button type="button" data-dir="in" aria-pressed="${st.dir === 'in'}">${DIR_LONG.in}</button></div>${countries.length ? `
-        <h3>${T('privFilterCountry')}</h3><div class="pf-list">${countries.map((c) => `<label class="check-row"><input type="checkbox" data-country="${esc(c)}"${st.countries.includes(c) ? ' checked' : ''}><span>${esc(c)}</span></label>`).join('')}</div>` : ''}${maxP > minP ? `
-        <h3>${T('privFilterPrice')}</h3><input type="range" id="pmax" min="${minP}" max="${maxP}" step="50000" value="${st.maxPrice ?? maxP}" aria-label="${esc(T('privFilterPrice'))}"><output id="pmaxv">${S.rupiah(st.maxPrice ?? maxP)}</output>` : ''}
-        <h3>${T('privFilterRating')}</h3><div class="pf-list">${[0, 4, 4.5].map((r) => `<label class="check-row"><input type="radio" name="prating" value="${r}"${st.minRating === r ? ' checked' : ''}><span>${r === 0 ? T('privRatingAll') : '★ ' + num(r, r === 4 ? 0 : 1) + '+'}</span></label>`).join('')}</div>
+        <h3>${T('fDir')}</h3><div class="seg" role="group"><button type="button" data-dir="out" aria-pressed="${st.dir === 'out'}">${DIR_LONG.out}</button><button type="button" data-dir="in" aria-pressed="${st.dir === 'in'}">${DIR_LONG.in}</button></div>
+        <h3>${T('ctPickCountry')}</h3>${countryList()}${c ? rules(c) : ''}
       </aside>
-      <div class="pl">
-        <div class="pl-head"><p class="muted pl-count" id="pcount">${T('privCount', list.length)}</p>
-          <label class="pl-sort"><span>${T('privSort')}</span><select class="input" id="psort">${[['default', 'privSortDefault'], ['rating', 'privSortRating'], ['low', 'privSortLow'], ['high', 'privSortHigh']].map(([k, key]) => `<option value="${k}"${st.sort === k ? ' selected' : ''}>${T(key)}</option>`).join('')}</select></label></div>
-        <div class="pd-list" id="plist">${cards(list, full)}</div>
+      <div class="ct-plan">${!c ? `<div class="empty block"><p>${T('ctChooseFirst')}</p></div>` : `${c.desc ? `<p class="muted ct-desc">${esc(c.desc)}</p>` : ''}
+        ${st.days.map((_, i) => dayCard(c, chk, i)).join('')}
+        <div class="ct-daybtns"><button type="button" class="btn btn-line" id="ct-add"${st.days.length >= c.maxDays ? ' disabled' : ''}>${T('ctAddDay')}</button><button type="button" class="btn btn-line" id="ct-del"${st.days.length <= Math.max(1, c.minDays) ? ' disabled' : ''}>${T('ctRemoveDay')}</button></div>`}
       </div>
       <aside class="book">
-        <h2>${T('summary')}</h2>
-        <p class="muted" style="font-size:14px">${T('privDestHint')}${perDay ? ' ' + T('privDestMax', limit, st.days, perDay) : ''}</p>${over ? `
-        <p class="form-error">${T('privDestOver', st.ids.length - limit)}</p>` : ''}
-        <div class="field"><span>${T('daysLabel')}</span><div class="stepper"><button type="button" data-d="-1" aria-label="${esc(T('minus'))}">−</button><output>${T('daysN', st.days)}</output><button type="button" data-d="1" aria-label="${esc(T('plus'))}">+</button></div></div>
-        <div class="field"><span>${T('paxLabel', minPax)}</span><div class="stepper"><button type="button" data-q="-1" aria-label="${esc(T('minus'))}">−</button><output>${st.pax}</output><button type="button" data-q="1" aria-label="${esc(T('plus'))}">+</button></div></div>
-        <label class="field"><span>${T('startDate')}</span><input class="input" type="date" id="pdate" value="${st.date}"></label>
+        <h2>${T('summary')}</h2>${!c ? `
+        <p class="muted" style="font-size:14px">${T('ctChooseFirst')}</p>` : `
+        <div class="field"><span>${T('paxLabel', c.minPax)}</span><div class="stepper"><button type="button" data-q="-1" aria-label="${esc(T('minus'))}">−</button><output>${st.pax}</output><button type="button" data-q="1" aria-label="${esc(T('plus'))}">+</button></div></div>
+        <label class="field"><span>${T('startDate')}</span><input class="input" type="date" id="pdate" min="${earliest}" value="${st.date}"><small class="muted">${T('ctEarliest', S.tanggal(earliest))}</small></label>
         <div class="field"><span>${T('ticketLabel')}</span><div class="radio-cards">
           <label class="radio-card"><input type="radio" name="pmode" value="owner" ${st.mode === 'owner' ? 'checked' : ''}><div><strong>${T('byUs')}</strong><small>${T('estTicketHint')}</small></div></label>
           <label class="radio-card"><input type="radio" name="pmode" value="self" ${st.mode === 'self' ? 'checked' : ''}><div><strong>${T('self')}</strong></div></label></div></div>
         <div class="breakdown">
-          <div><span>${T('destLabel')}</span><span>${st.ids.length ? esc(st.ids.map((x) => S.getDest(x)?.name).join(', ')) : '-'}</span></div>
+          <div><span>${T('customTrip')}</span><span>${esc(c.name)}</span></div>
           <div><span>${T('lengthLabel')}</span><span>${T('daysN', q.days)}</span></div>
+          <div class="sub"><span>${T('ctStay', q.days)}</span><span>${S.rupiah(q.stayUnit)}</span></div>
+          <div class="sub"><span>${T('ctSpotsCost')}</span><span>${S.rupiah(q.spotsUnit)}</span></div>
+          <div class="sub"><span>${T('ctLegsCost')}</span><span>${S.rupiah(q.legsUnit)}</span></div>
           <div><span>${T('landX', S.rupiah(q.landUnit), q.pax)}</span><span>${S.rupiah(q.land)}</span></div>
           <div><span>${st.mode === 'self' ? T('ticketSelf') : T('estTicketX', S.rupiah(q.ticketUnit), q.pax)}</span><span>${S.rupiah(q.tickets)}</span></div>
           <div class="total"><span>${T('estTotal')}</span><span>${S.rupiah(q.total)}</span></div>
-        </div>
+        </div>${chk.errors.length ? `
+        <div class="ct-errors"><p><strong>${T('ctFixFirst')}</strong></p>${[...general, ...chk.errors.filter((e) => e.day !== null)].slice(0, 6).map((e) => `<p class="form-error">${esc(msg(e))}</p>`).join('')}</div>` : ''}
+        <p class="note">${T('ctApprovalNote')}</p>
 ${me ? `
         <form id="pf" novalidate>
           <label class="field"><span>${T('name')}</span><input class="input" name="name" autocomplete="name" value="${esc(st.name ?? me.name)}"></label>
           <label class="field"><span>${T('wa')}</span><input class="input" name="wa" type="tel" inputmode="tel" autocomplete="tel" value="${esc(st.wa ?? me.wa)}"></label>
           <label class="field"><span>${T('note')}</span><textarea class="input" name="note" placeholder="${esc(T('notePh'))}">${esc(st.note ?? '')}</textarea></label>
-          <button class="btn btn-sun btn-block" ${st.ids.length && !over ? '' : 'disabled'}>${T('sendRequest')}</button>
+          <button class="btn btn-sun btn-block" ${chk.errors.length ? 'disabled' : ''}>${T('sendRequest')}</button>
         </form>` : `
         <a class="btn btn-sun btn-block" href="${esc(S.loginUrl())}" id="pf-login">${T('loginToRequest')}</a>
-        <p class="note" style="margin-top:10px">${T('noAccount')} <a href="${esc(S.loginUrl('', 'daftar'))}">${T('toRegister')}</a></p>`}
+        <p class="note" style="margin-top:10px">${T('noAccount')} <a href="${esc(S.loginUrl('', 'daftar'))}">${T('toRegister')}</a></p>`}`}
       </aside>
     </div></div>`;
     bind();
   };
+
   const bind = () => {
-    $$('[data-dir]').forEach((b) => (b.onclick = () => { if (st.dir !== b.dataset.dir) { st.dir = b.dataset.dir; st.ids = []; st.countries = []; st.maxPrice = null; st.minRating = 0; render(); } }));
-    $$('.pd-pick').forEach((c) => (c.onclick = () => { const id = c.dataset.id; st.ids = st.ids.includes(id) ? st.ids.filter((x) => x !== id) : [...st.ids, id]; keepScroll(render); }));
-    // search and filters only redraw the list, so typing and dragging the slider keep their focus
-    const redrawList = () => {
-      const l = visible();
-      $('#plist').innerHTML = cards(l, perDay > 0 && st.ids.length >= perDay * st.days);
-      $('#pcount').textContent = T('privCount', l.length);
-      $$('.pd-pick').forEach((c) => (c.onclick = () => { const id = c.dataset.id; st.ids = st.ids.includes(id) ? st.ids.filter((x) => x !== id) : [...st.ids, id]; keepScroll(render); }));
-    };
-    $('#pq').oninput = (e) => { st.q = e.target.value; redrawList(); };
-    $('#psort').onchange = (e) => { st.sort = e.target.value; redrawList(); };
-    $$('input[name="prating"]').forEach((r) => (r.onchange = () => { st.minRating = Number(r.value); redrawList(); }));
-    $$('[data-country]').forEach((c) => (c.onchange = () => { st.countries = $$('[data-country]').filter((x) => x.checked).map((x) => x.dataset.country); redrawList(); }));
-    if ($('#pmax')) $('#pmax').oninput = (e) => { const v = Number(e.target.value); st.maxPrice = v >= Number(e.target.max) ? null : v; $('#pmaxv').textContent = S.rupiah(v); redrawList(); };
-    $$('[data-q]').forEach((b) => (b.onclick = () => { st.pax = Math.max(minPax, Math.min(60, st.pax + Number(b.dataset.q))); keepScroll(render); }));
-    $$('[data-d]').forEach((b) => (b.onclick = () => { st.days = Math.max(1, Math.min(30, st.days + Number(b.dataset.d))); keepScroll(render); }));
+    $$('[data-dir]').forEach((b) => (b.onclick = () => { if (st.dir !== b.dataset.dir) { st.dir = b.dataset.dir; st.cid = ''; st.days = []; render(); } }));
+    $$('[data-country]').forEach((b) => (b.onclick = () => { if (st.cid !== b.dataset.country) { pick(b.dataset.country); render(); } }));
+    $$('.ct-city').forEach((sel) => (sel.onchange = () => { const i = Number(sel.dataset.i); const d = st.days[i]; d.cityId = sel.value; d.spotIds = []; moveRegion(country(), i); keepScroll(render); }));
+    $$('[data-spot]').forEach((cb) => (cb.onchange = () => {
+      const d = st.days[Number(cb.dataset.i)]; const id = cb.dataset.spot;
+      d.spotIds = cb.checked ? [...new Set([...d.spotIds, id])] : d.spotIds.filter((x) => x !== id);
+      keepScroll(render);
+    }));
+    const c = country();
+    if (!c) return;
+    $('#ct-add').onclick = () => { const last = st.days[st.days.length - 1]; st.days.push({ cityId: last ? last.cityId : '', spotIds: [] }); keepScroll(render); };
+    $('#ct-del').onclick = () => { st.days.pop(); keepScroll(render); };
+    $$('[data-q]').forEach((b) => (b.onclick = () => { st.pax = Math.max(c.minPax, Math.min(CT.MAX_PAX, st.pax + Number(b.dataset.q))); keepScroll(render); }));
     $$('input[name="pmode"]').forEach((r) => (r.onchange = () => { st.mode = r.value; keepScroll(render); }));
-    $('#pdate').onchange = (e) => { st.date = e.target.value; };
-    // keep what the customer typed when the builder redraws
+    $('#pdate').onchange = (e) => { st.date = e.target.value; keepScroll(render); };
     $$('#pf [name]').forEach((inp) => (inp.oninput = () => { st[inp.name] = inp.value; }));
     if ($('#pf')) $('#pf').onsubmit = async (e) => {
       e.preventDefault();
       const f = Object.fromEntries(new FormData(e.target));
-      if (!st.ids.length) return toast(T('pickDest'));
+      const errs = CT.check(c, { days: st.days, pax: st.pax, date: st.date }, today).errors;
+      if (errs.length) return toast(msg(errs[0]));
       if (!f.name.trim() || f.wa.replace(/\D/g, '').length < 8) return toast(T('needNameWa'));
-      const b = await submitting(e.target, () => orLogin('', () => S.addBooking({ kind: 'private', destIds: st.ids, direction: st.dir, pax: st.pax, days: st.days, date: st.date, ticketMode: st.mode, name: f.name.trim(), wa: f.wa.trim(), note: f.note || '' })));
+      const b = await submitting(e.target, () => orLogin('', () => S.addBooking({ kind: 'custom', countryId: c.id, days: st.days, pax: st.pax, date: st.date, ticketMode: st.mode, name: f.name.trim(), wa: f.wa.trim(), note: f.note || '' })));
       if (!b) return;
       location.href = S.P() + 'pesanan/' + encodeURIComponent(b.id);
     };
   };
-  bind();
+
+  if (want && countries().some((c) => c.id === want)) { pick(want); render(); }
+  else if (want && (s.custom || []).some((c) => c.id === want)) { st.dir = st.dir === 'in' ? 'out' : 'in'; pick(want); render(); }
+  else bind();
 }
 
 // ---------- start ----------
@@ -626,7 +681,7 @@ function initWrongAcc() {
   };
 }
 
-({ home: initHome, wrongacc: initWrongAcc, dests: initDests, trips: initTrips, trip: initTrip, booking: () => { initBooking(); initBookingForms(); }, check: initCheck, private: initPrivate, auth: initAuth, account: initAccount })[page]?.();
+({ home: initHome, wrongacc: initWrongAcc, dests: initDests, trips: initTrips, trip: initTrip, booking: () => { initBooking(); initBookingForms(); }, check: initCheck, custom: initCustom, auth: initAuth, account: initAccount })[page]?.();
 if (page === 'owner') import('./owner.js').then((m) => m.renderOwner(main));
 
 // top bar + gentle parallax on the island photo (transform only)

@@ -47,6 +47,10 @@ export const saveDest = (d) => ownerCall('PUT', 'api/owner/destinations/' + enco
 export const deleteDest = (id) => ownerCall('DELETE', 'api/owner/destinations/' + encodeURIComponent(id));
 export const setBookingStatus = (id, status) => ownerCall('PUT', 'api/owner/bookings/' + encodeURIComponent(id) + '/status', { status });
 export const setPrivatePrice = (id, total) => ownerCall('PUT', 'api/owner/bookings/' + encodeURIComponent(id) + '/price', { total });
+export const rejectBooking = (id, reason) => ownerCall('PUT', 'api/owner/bookings/' + encodeURIComponent(id) + '/reject', { reason });
+export const saveCustom = (c) => ownerCall('PUT', 'api/owner/custom/' + encodeURIComponent(c.id), c);
+export const deleteCustom = (id) => ownerCall('DELETE', 'api/owner/custom/' + encodeURIComponent(id));
+export const customDemo = () => ownerCall('POST', 'api/owner/custom-demo');
 export const saveSettings = (st) => ownerCall('PUT', 'api/owner/settings', st);
 export const reset = () => ownerCall('POST', 'api/owner/reset');
 export async function uploadImage(blob) {
@@ -105,14 +109,6 @@ export function quoteOpen(pkg, dep, qty, ticketMode) {
 }
 
 // private trip: people count + destinations picked from the owner's list
-export function quotePrivate(destIds, pax, ticketMode, days) {
-  const ds = destIds.map(getDest).filter(Boolean);
-  const landUnit = ds.reduce((s, x) => s + Number(x.privatePrice || 0), 0);
-  const ticketUnit = ds.reduce((s, x) => s + Number(x.privateTicket || 0), 0);
-  const land = landUnit * pax, tickets = ticketMode === 'self' ? 0 : ticketUnit * pax;
-  return { pax, days, landUnit, ticketUnit, land, tickets, total: land + tickets, ticketMode };
-}
-
 // same rule as Trips::promoDiscount on the server
 export function promoDiscount(promo, subtotal) {
   if (!promo) return 0;
@@ -144,4 +140,4 @@ export function tanggal(iso, fmt = 'short') {
 }
 export function addDays(iso, n) { const d = new Date(iso + 'T00:00:00Z'); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10); }
 // owner panel labels (owner panel is Indonesian only)
-export const STATUS = { menunggu_pembayaran: 'Menunggu pembayaran', lunas: 'Lunas', dibatalkan: 'Dibatalkan', kedaluwarsa: 'Kedaluwarsa', permintaan: 'Permintaan baru' };
+export const STATUS = { menunggu_pembayaran: 'Menunggu pembayaran', lunas: 'Lunas', dibatalkan: 'Dibatalkan', kedaluwarsa: 'Kedaluwarsa', permintaan: 'Menunggu persetujuan' };

@@ -65,7 +65,7 @@ usort($stack, static fn ($a, $b) => $tripsOf($b) <=> $tripsOf($a) ?: array_searc
       <div class="stk" id="stk"><?php foreach (array_slice($stack, 0, 6) as $i => $d): $n = $tripsOf($d); ?>
         <a class="stk-card" style="--i:<?= $i ?>" href="<?= u('trip?dest=' . rawurlencode($d['id'])) ?>">
           <img src="<?= e($d['bg']) ?>" alt="" loading="lazy" decoding="async">
-          <span class="stk-txt"><span class="stk-eye"><?= sprintf('%02d', $i + 1) ?> · <?= e($d['country']) ?></span><strong><?= e($d['name']) ?></strong><span class="stk-desc"><?= e($d['desc']) ?></span><span class="stk-more"><?= t('nTrips', [$n]) ?><?= $d['privatePrice'] ? ' · ' . t('dxFrom', [rupiah($d['privatePrice'])]) : '' ?> <b aria-hidden="true">→</b></span></span>
+          <span class="stk-txt"><span class="stk-eye"><?= sprintf('%02d', $i + 1) ?> · <?= e($d['country']) ?></span><strong><?= e($d['name']) ?></strong><span class="stk-desc"><?= e($d['desc']) ?></span><span class="stk-more"><?= t('nTrips', [$n]) ?> <b aria-hidden="true">→</b></span></span>
         </a><?php endforeach ?></div>
     </div>
   </section>
@@ -84,7 +84,7 @@ usort($stack, static fn ($a, $b) => $tripsOf($b) <=> $tripsOf($a) ?: array_searc
   <section class="section">
     <div class="wrap">
       <div class="private-band">
-        <div class="txt"><span class="badge"><?= t('privateTrip') ?></span><h2 style="margin-top:12px"><?= t('privBandT') ?></h2><p style="color:#c9d9e2"><?= t('privBand') ?></p><a class="btn btn-sun" href="<?= u('private') ?>"><?= t('privBandBtn') ?></a></div>
+        <div class="txt"><span class="badge"><?= t('privateTrip') ?></span><h2 style="margin-top:12px"><?= t('privBandT') ?></h2><p style="color:#c9d9e2"><?= t('privBand') ?></p><a class="btn btn-sun" href="<?= u('custom-trip') ?>"><?= t('privBandBtn') ?></a></div>
         <div class="art"><img src="img/trip/cappadocia.webp" srcset="img/trip/cappadocia.webp 800w, img/trip/cappadocia-w.webp 1600w" sizes="(max-width: 760px) 92vw, 520px" alt="<?= e(t('privBandAlt')) ?>" loading="lazy"></div>
       </div>
     </div>

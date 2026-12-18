@@ -11,7 +11,8 @@ else:
     if ($b['kind'] === 'open') {
         $lines = '<div><span>' . t('bPackage') . '</span><span>' . e($b['title']) . '</span></div><div><span>' . t('bDepart') . '</span><span>' . tanggal($b['date']) . '</span></div><div><span>' . t('bQty') . '</span><span>' . $b['qty'] . '</span></div><div><span>' . t('ticketLabel') . "</span><span>{$mode}</span></div>";
     } else {
-        $names = implode(', ', array_map(static fn ($x) => $byId[$x]['name'] ?? '', $b['destIds']));
+        // custom trip: the country and the day plan are kept in the quote; older private trips list their destinations
+        $names = ! empty($q['custom']) ? (string) ($q['country'] ?? '') : implode(', ', array_map(static fn ($x) => $byId[$x]['name'] ?? '', $b['destIds']));
         $lines = '<div><span>' . t('bPrivate') . '</span><span>' . e($names) . '</span></div><div><span>' . t('bStart') . '</span><span>' . ($b['date'] ? tanggal($b['date']) : '-') . '</span></div>' . (! empty($q['days']) ? '<div><span>' . t('lengthLabel') . '</span><span>' . t('daysN', [$q['days']]) . '</span></div>' : '') . '<div><span>' . t('bPax') . '</span><span>' . $b['pax'] . '</span></div><div><span>' . t('ticketLabel') . "</span><span>{$mode}</span></div>";
     }
     $people  = (int) ($b['kind'] === 'open' ? $b['qty'] : $b['pax']);
@@ -26,11 +27,19 @@ else:
       <div class="total"><span><?= $estimate ? t('estTotal') : ($final ? t('finalTotal') : t('total')) ?></span><span><?= rupiah($b['total']) ?></span></div>
       <?php if ($b['paidAt']): ?><div class="muted"><span><?= t('paidOn') ?></span><span><?= tanggal_jam($b['paidAt']) ?><?= $b['payMethod'] ? ' · ' . e(pay_method($b['payMethod'])) : '' ?></span></div><?php endif ?>
       <?php if ($payNow && $b['expiresAt']): ?><div class="muted"><span><?= t('payDeadline') ?></span><span><?= tanggal_jam($b['expiresAt']) ?></span></div><?php endif ?></div>
+    <?php if ($b['kind'] === 'private' && $b['status'] === 'dibatalkan' && $b['ownerNote'] !== ''): ?><p class="note"><?= t('ctRejected', [e($b['ownerNote'])]) ?></p><?php endif ?>
     <?php if ($estimate): ?><p class="note"><?= t('privNote') ?></p>
     <?php elseif ($b['status'] === 'kedaluwarsa'): ?><p class="note"><?= t('expiredNote') ?></p>
     <?php elseif ($payNow > 0 && ! $b['mine']): ?><p class="note"><?= $me ? t('otherAccount') : t('loginToPay') ?></p><?php if (! $me): ?><a class="btn btn-sun btn-block" href="<?= login_url() ?>"><?= t('loginBtn') ?></a><?php else: ?><a class="btn btn-line btn-block" href="<?= u('bayar/' . rawurlencode($b['id'])) ?>"><?= t('switchAccount') ?></a><?php endif ?>
     <?php elseif ($payNow > 0): ?><button class="btn btn-sun btn-block" id="pay" data-id="<?= e($b['id']) ?>" data-total="<?= $payNow ?>"<?php if (\App\Libraries\Midtrans::ready()): ?> data-snap="<?= e(\App\Libraries\Midtrans::snapJs()) ?>" data-client-key="<?= e(\App\Libraries\Midtrans::clientKey()) ?>"<?php endif ?>><?= t('payAll', [rupiah($payNow)]) ?></button><?php endif ?>
     <?php if ($b['mine'] && in_array($b['status'], \App\Libraries\Trips::CANCELLABLE, true)): ?><button type="button" class="btn btn-line btn-block" id="cancelb" data-id="<?= e($b['id']) ?>" style="margin-top:10px"><?= t('cancelBooking') ?></button><p class="note" style="margin-top:8px"><?= t('cancelNote') ?></p><?php endif ?></div>
+
+<?php if (! empty($q['itinerary'])): ?>
+    <div class="block"><h2><?= t('ctItinerary') ?></h2><ol class="ct-itin"><?php foreach ($q['itinerary'] as $i => $d): ?>
+      <li><strong><?= t('ctDayN', [$i + 1]) ?> · <?= e($d['city']) ?><?= $d['travelDay'] ? ' · ' . t('ctTravelDay') : '' ?></strong><?php if ($d['leg']): ?><small><?= t('ctLegLine', [e($d['leg']['from']), e($d['leg']['mode']), \App\Libraries\Trips::hours((float) $d['leg']['hours'])]) ?></small><br><?php endif ?>
+        <?= $d['spots'] ? e(implode(', ', array_column($d['spots'], 'name'))) : '<span class="muted">' . t('ctFreeDay') . '</span>' ?></li>
+    <?php endforeach ?></ol></div>
+<?php endif ?>
 
 <?php if ($active && $b['flights']): ?>
     <div class="block"><h2><?= t('flightsTitle') ?></h2><?php if ($b['ticketMode'] === 'self'): ?><p class="muted"><?= t('flightSelf') ?></p><?php endif ?>

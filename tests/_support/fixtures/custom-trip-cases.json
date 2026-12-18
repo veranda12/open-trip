@@ -1,0 +1,870 @@
+{
+ "today": "2027-01-01",
+ "cases": [
+  {
+   "name": "valid 4 days in Beijing",
+   "country": "cn",
+   "override": {},
+   "plan": {
+    "pax": 2,
+    "date": "2027-02-15",
+    "days": [
+     {
+      "cityId": "cn-beijing",
+      "spotIds": [
+       "cn-beijing-mutianyu",
+       "cn-beijing-tiananmen"
+      ]
+     },
+     {
+      "cityId": "cn-beijing",
+      "spotIds": [
+       "cn-beijing-forbidden"
+      ]
+     },
+     {
+      "cityId": "cn-beijing",
+      "spotIds": []
+     },
+     {
+      "cityId": "cn-beijing",
+      "spotIds": []
+     }
+    ]
+   },
+   "errors": []
+  },
+  {
+   "name": "too few days",
+   "country": "cn",
+   "override": {},
+   "plan": {
+    "pax": 2,
+    "date": "2027-02-15",
+    "days": [
+     {
+      "cityId": "cn-beijing",
+      "spotIds": []
+     },
+     {
+      "cityId": "cn-beijing",
+      "spotIds": []
+     },
+     {
+      "cityId": "cn-beijing",
+      "spotIds": []
+     }
+    ]
+   },
+   "errors": [
+    "ctDaysRange"
+   ]
+  },
+  {
+   "name": "one person",
+   "country": "cn",
+   "override": {},
+   "plan": {
+    "pax": 1,
+    "date": "2027-02-15",
+    "days": [
+     {
+      "cityId": "cn-beijing",
+      "spotIds": []
+     },
+     {
+      "cityId": "cn-beijing",
+      "spotIds": []
+     },
+     {
+      "cityId": "cn-beijing",
+      "spotIds": []
+     },
+     {
+      "cityId": "cn-beijing",
+      "spotIds": []
+     }
+    ]
+   },
+   "errors": [
+    "ctPaxRange"
+   ]
+  },
+  {
+   "name": "no date",
+   "country": "cn",
+   "override": {},
+   "plan": {
+    "pax": 2,
+    "date": "",
+    "days": [
+     {
+      "cityId": "cn-beijing",
+      "spotIds": []
+     },
+     {
+      "cityId": "cn-beijing",
+      "spotIds": []
+     },
+     {
+      "cityId": "cn-beijing",
+      "spotIds": []
+     },
+     {
+      "cityId": "cn-beijing",
+      "spotIds": []
+     }
+    ]
+   },
+   "errors": [
+    "ctDateNeed"
+   ]
+  },
+  {
+   "name": "date too soon",
+   "country": "cn",
+   "override": {},
+   "plan": {
+    "pax": 2,
+    "date": "2027-01-10",
+    "days": [
+     {
+      "cityId": "cn-beijing",
+      "spotIds": []
+     },
+     {
+      "cityId": "cn-beijing",
+      "spotIds": []
+     },
+     {
+      "cityId": "cn-beijing",
+      "spotIds": []
+     },
+     {
+      "cityId": "cn-beijing",
+      "spotIds": []
+     }
+    ]
+   },
+   "errors": [
+    "ctDateLead"
+   ]
+  },
+  {
+   "name": "bad date",
+   "country": "cn",
+   "override": {},
+   "plan": {
+    "pax": 2,
+    "date": "2027-02-30",
+    "days": [
+     {
+      "cityId": "cn-beijing",
+      "spotIds": []
+     },
+     {
+      "cityId": "cn-beijing",
+      "spotIds": []
+     },
+     {
+      "cityId": "cn-beijing",
+      "spotIds": []
+     },
+     {
+      "cityId": "cn-beijing",
+      "spotIds": []
+     }
+    ]
+   },
+   "errors": [
+    "badDate"
+   ]
+  },
+  {
+   "name": "first day without airport",
+   "country": "cn",
+   "override": {},
+   "plan": {
+    "pax": 2,
+    "date": "2027-02-15",
+    "days": [
+     {
+      "cityId": "cn-tianjin",
+      "spotIds": []
+     },
+     {
+      "cityId": "cn-beijing",
+      "spotIds": []
+     },
+     {
+      "cityId": "cn-beijing",
+      "spotIds": []
+     },
+     {
+      "cityId": "cn-beijing",
+      "spotIds": []
+     }
+    ]
+   },
+   "errors": [
+    "ctFirstAirport"
+   ]
+  },
+  {
+   "name": "last day without airport",
+   "country": "cn",
+   "override": {},
+   "plan": {
+    "pax": 2,
+    "date": "2027-02-15",
+    "days": [
+     {
+      "cityId": "cn-beijing",
+      "spotIds": []
+     },
+     {
+      "cityId": "cn-beijing",
+      "spotIds": []
+     },
+     {
+      "cityId": "cn-beijing",
+      "spotIds": []
+     },
+     {
+      "cityId": "cn-datong",
+      "spotIds": []
+     }
+    ]
+   },
+   "errors": [
+    "ctLastAirport"
+   ]
+  },
+  {
+   "name": "no route Beijing to Guilin",
+   "country": "cn",
+   "override": {},
+   "plan": {
+    "pax": 2,
+    "date": "2027-02-15",
+    "days": [
+     {
+      "cityId": "cn-beijing",
+      "spotIds": []
+     },
+     {
+      "cityId": "cn-beijing",
+      "spotIds": []
+     },
+     {
+      "cityId": "cn-guilin",
+      "spotIds": []
+     },
+     {
+      "cityId": "cn-guilin",
+      "spotIds": []
+     }
+    ]
+   },
+   "errors": [
+    "ctNoLeg",
+    "ctOneRegionShort"
+   ]
+  },
+  {
+   "name": "two regions in 4 days",
+   "country": "cn",
+   "override": {},
+   "plan": {
+    "pax": 2,
+    "date": "2027-02-15",
+    "days": [
+     {
+      "cityId": "cn-beijing",
+      "spotIds": []
+     },
+     {
+      "cityId": "cn-beijing",
+      "spotIds": []
+     },
+     {
+      "cityId": "cn-shanghai",
+      "spotIds": []
+     },
+     {
+      "cityId": "cn-shanghai",
+      "spotIds": []
+     }
+    ]
+   },
+   "errors": [
+    "ctOneRegionShort"
+   ]
+  },
+  {
+   "name": "two regions in 7 days with travel day",
+   "country": "cn",
+   "override": {},
+   "plan": {
+    "pax": 2,
+    "date": "2027-02-15",
+    "days": [
+     {
+      "cityId": "cn-beijing",
+      "spotIds": []
+     },
+     {
+      "cityId": "cn-beijing",
+      "spotIds": []
+     },
+     {
+      "cityId": "cn-beijing",
+      "spotIds": []
+     },
+     {
+      "cityId": "cn-shanghai",
+      "spotIds": [
+       "cn-shanghai-yu"
+      ]
+     },
+     {
+      "cityId": "cn-shanghai",
+      "spotIds": []
+     },
+     {
+      "cityId": "cn-shanghai",
+      "spotIds": []
+     },
+     {
+      "cityId": "cn-shanghai",
+      "spotIds": []
+     }
+    ]
+   },
+   "errors": []
+  },
+  {
+   "name": "travel day with two spots",
+   "country": "cn",
+   "override": {},
+   "plan": {
+    "pax": 2,
+    "date": "2027-02-15",
+    "days": [
+     {
+      "cityId": "cn-beijing",
+      "spotIds": []
+     },
+     {
+      "cityId": "cn-beijing",
+      "spotIds": []
+     },
+     {
+      "cityId": "cn-beijing",
+      "spotIds": []
+     },
+     {
+      "cityId": "cn-shanghai",
+      "spotIds": [
+       "cn-shanghai-yu",
+       "cn-shanghai-bund"
+      ]
+     },
+     {
+      "cityId": "cn-shanghai",
+      "spotIds": []
+     },
+     {
+      "cityId": "cn-shanghai",
+      "spotIds": []
+     },
+     {
+      "cityId": "cn-shanghai",
+      "spotIds": []
+     }
+    ]
+   },
+   "errors": [
+    "ctHoursMax",
+    "ctTravelDaySpots"
+   ]
+  },
+  {
+   "name": "travel day hours over",
+   "country": "cn",
+   "override": {},
+   "plan": {
+    "pax": 2,
+    "date": "2027-02-15",
+    "days": [
+     {
+      "cityId": "cn-beijing",
+      "spotIds": []
+     },
+     {
+      "cityId": "cn-beijing",
+      "spotIds": []
+     },
+     {
+      "cityId": "cn-beijing",
+      "spotIds": []
+     },
+     {
+      "cityId": "cn-shanghai",
+      "spotIds": [
+       "cn-shanghai-zhujiajiao"
+      ]
+     },
+     {
+      "cityId": "cn-shanghai",
+      "spotIds": []
+     },
+     {
+      "cityId": "cn-shanghai",
+      "spotIds": []
+     },
+     {
+      "cityId": "cn-shanghai",
+      "spotIds": []
+     }
+    ]
+   },
+   "errors": [
+    "ctHoursMax"
+   ]
+  },
+  {
+   "name": "four spots in 8 hours",
+   "country": "cn",
+   "override": {},
+   "plan": {
+    "pax": 2,
+    "date": "2027-02-15",
+    "days": [
+     {
+      "cityId": "cn-beijing",
+      "spotIds": [
+       "cn-beijing-tiananmen",
+       "cn-beijing-temple-heaven",
+       "cn-beijing-hutong",
+       "cn-beijing-forbidden"
+      ]
+     },
+     {
+      "cityId": "cn-beijing",
+      "spotIds": []
+     },
+     {
+      "cityId": "cn-beijing",
+      "spotIds": []
+     },
+     {
+      "cityId": "cn-beijing",
+      "spotIds": []
+     }
+    ]
+   },
+   "errors": []
+  },
+  {
+   "name": "five spots",
+   "country": "cn",
+   "override": {},
+   "plan": {
+    "pax": 2,
+    "date": "2027-02-15",
+    "days": [
+     {
+      "cityId": "cn-beijing",
+      "spotIds": [
+       "cn-beijing-tiananmen",
+       "cn-beijing-temple-heaven",
+       "cn-beijing-hutong",
+       "cn-beijing-forbidden",
+       "cn-beijing-summer-palace"
+      ]
+     },
+     {
+      "cityId": "cn-beijing",
+      "spotIds": []
+     },
+     {
+      "cityId": "cn-beijing",
+      "spotIds": []
+     },
+     {
+      "cityId": "cn-beijing",
+      "spotIds": []
+     }
+    ]
+   },
+   "errors": [
+    "ctHoursMax",
+    "ctSpotsMax"
+   ]
+  },
+  {
+   "name": "nine hours",
+   "country": "cn",
+   "override": {},
+   "plan": {
+    "pax": 2,
+    "date": "2027-02-15",
+    "days": [
+     {
+      "cityId": "cn-beijing",
+      "spotIds": [
+       "cn-beijing-mutianyu",
+       "cn-beijing-forbidden",
+       "cn-beijing-tiananmen"
+      ]
+     },
+     {
+      "cityId": "cn-beijing",
+      "spotIds": []
+     },
+     {
+      "cityId": "cn-beijing",
+      "spotIds": []
+     },
+     {
+      "cityId": "cn-beijing",
+      "spotIds": []
+     }
+    ]
+   },
+   "errors": [
+    "ctHoursMax"
+   ]
+  },
+  {
+   "name": "same spot twice",
+   "country": "cn",
+   "override": {},
+   "plan": {
+    "pax": 2,
+    "date": "2027-02-15",
+    "days": [
+     {
+      "cityId": "cn-beijing",
+      "spotIds": [
+       "cn-beijing-forbidden"
+      ]
+     },
+     {
+      "cityId": "cn-beijing",
+      "spotIds": [
+       "cn-beijing-forbidden"
+      ]
+     },
+     {
+      "cityId": "cn-beijing",
+      "spotIds": []
+     },
+     {
+      "cityId": "cn-beijing",
+      "spotIds": []
+     }
+    ]
+   },
+   "errors": [
+    "ctSpotTwice"
+   ]
+  },
+  {
+   "name": "spot of another city",
+   "country": "cn",
+   "override": {},
+   "plan": {
+    "pax": 2,
+    "date": "2027-02-15",
+    "days": [
+     {
+      "cityId": "cn-beijing",
+      "spotIds": [
+       "cn-shanghai-bund"
+      ]
+     },
+     {
+      "cityId": "cn-beijing",
+      "spotIds": []
+     },
+     {
+      "cityId": "cn-beijing",
+      "spotIds": []
+     },
+     {
+      "cityId": "cn-beijing",
+      "spotIds": []
+     }
+    ]
+   },
+   "errors": [
+    "ctSpotWrongCity"
+   ]
+  },
+  {
+   "name": "three regions in 10 days",
+   "country": "cn",
+   "override": {},
+   "plan": {
+    "pax": 2,
+    "date": "2027-02-15",
+    "days": [
+     {
+      "cityId": "cn-beijing",
+      "spotIds": []
+     },
+     {
+      "cityId": "cn-beijing",
+      "spotIds": []
+     },
+     {
+      "cityId": "cn-beijing",
+      "spotIds": []
+     },
+     {
+      "cityId": "cn-shanghai",
+      "spotIds": []
+     },
+     {
+      "cityId": "cn-shanghai",
+      "spotIds": []
+     },
+     {
+      "cityId": "cn-shanghai",
+      "spotIds": []
+     },
+     {
+      "cityId": "cn-chengdu",
+      "spotIds": []
+     },
+     {
+      "cityId": "cn-chengdu",
+      "spotIds": []
+     },
+     {
+      "cityId": "cn-chengdu",
+      "spotIds": []
+     },
+     {
+      "cityId": "cn-chengdu",
+      "spotIds": []
+     }
+    ]
+   },
+   "errors": [
+    "ctTwoRegions"
+   ]
+  },
+  {
+   "name": "long leg blocked",
+   "country": "cn",
+   "override": {
+    "longLegMode": "block"
+   },
+   "plan": {
+    "pax": 2,
+    "date": "2027-02-15",
+    "days": [
+     {
+      "cityId": "cn-beijing",
+      "spotIds": []
+     },
+     {
+      "cityId": "cn-beijing",
+      "spotIds": []
+     },
+     {
+      "cityId": "cn-beijing",
+      "spotIds": []
+     },
+     {
+      "cityId": "cn-shanghai",
+      "spotIds": []
+     },
+     {
+      "cityId": "cn-shanghai",
+      "spotIds": []
+     },
+     {
+      "cityId": "cn-shanghai",
+      "spotIds": []
+     },
+     {
+      "cityId": "cn-shanghai",
+      "spotIds": []
+     }
+    ]
+   },
+   "errors": [
+    "ctLegBlocked"
+   ]
+  },
+  {
+   "name": "one region only",
+   "country": "cn",
+   "override": {
+    "twoRegionDays": 0
+   },
+   "plan": {
+    "pax": 2,
+    "date": "2027-02-15",
+    "days": [
+     {
+      "cityId": "cn-beijing",
+      "spotIds": []
+     },
+     {
+      "cityId": "cn-beijing",
+      "spotIds": []
+     },
+     {
+      "cityId": "cn-beijing",
+      "spotIds": []
+     },
+     {
+      "cityId": "cn-shanghai",
+      "spotIds": []
+     },
+     {
+      "cityId": "cn-shanghai",
+      "spotIds": []
+     },
+     {
+      "cityId": "cn-shanghai",
+      "spotIds": []
+     },
+     {
+      "cityId": "cn-shanghai",
+      "spotIds": []
+     }
+    ]
+   },
+   "errors": [
+    "ctOneRegion"
+   ]
+  },
+  {
+   "name": "unknown city",
+   "country": "cn",
+   "override": {},
+   "plan": {
+    "pax": 2,
+    "date": "2027-02-15",
+    "days": [
+     {
+      "cityId": "cn-beijing",
+      "spotIds": []
+     },
+     {
+      "cityId": "x",
+      "spotIds": []
+     },
+     {
+      "cityId": "cn-beijing",
+      "spotIds": []
+     },
+     {
+      "cityId": "cn-beijing",
+      "spotIds": []
+     }
+    ]
+   },
+   "errors": [
+    "ctDayNoCity"
+   ]
+  }
+ ],
+ "quotes": [
+  {
+   "name": "quote",
+   "country": "cn",
+   "plan": {
+    "pax": 2,
+    "date": "2027-02-15",
+    "days": [
+     {
+      "cityId": "cn-beijing",
+      "spotIds": [
+       "cn-beijing-mutianyu",
+       "cn-beijing-tiananmen"
+      ]
+     },
+     {
+      "cityId": "cn-beijing",
+      "spotIds": [
+       "cn-beijing-forbidden"
+      ]
+     },
+     {
+      "cityId": "cn-beijing",
+      "spotIds": []
+     },
+     {
+      "cityId": "cn-beijing",
+      "spotIds": []
+     }
+    ]
+   },
+   "ticketMode": "owner",
+   "expect": {
+    "stayUnit": 7200000,
+    "spotsUnit": 1000000,
+    "legsUnit": 0,
+    "landUnit": 8200000,
+    "land": 16400000,
+    "tickets": 15000000,
+    "total": 31400000
+   }
+  },
+  {
+   "name": "quote with leg, own ticket",
+   "country": "cn",
+   "plan": {
+    "pax": 2,
+    "date": "2027-02-15",
+    "days": [
+     {
+      "cityId": "cn-beijing",
+      "spotIds": []
+     },
+     {
+      "cityId": "cn-beijing",
+      "spotIds": []
+     },
+     {
+      "cityId": "cn-beijing",
+      "spotIds": []
+     },
+     {
+      "cityId": "cn-shanghai",
+      "spotIds": [
+       "cn-shanghai-yu"
+      ]
+     },
+     {
+      "cityId": "cn-shanghai",
+      "spotIds": []
+     },
+     {
+      "cityId": "cn-shanghai",
+      "spotIds": []
+     },
+     {
+      "cityId": "cn-shanghai",
+      "spotIds": []
+     }
+    ]
+   },
+   "ticketMode": "self",
+   "expect": {
+    "stayUnit": 13000000,
+    "spotsUnit": 120000,
+    "legsUnit": 1100000,
+    "tickets": 0,
+    "total": 28440000
+   }
+  }
+ ]
+}

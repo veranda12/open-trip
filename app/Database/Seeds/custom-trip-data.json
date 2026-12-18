@@ -1,0 +1,785 @@
+{
+ "countries": [
+  {
+   "id": "cn",
+   "name": "China",
+   "nameEn": "China",
+   "direction": "out",
+   "active": true,
+   "image": "",
+   "ticketPrice": 7500000,
+   "desc": "Negara luas dengan empat wilayah. Satu trip di satu wilayah, atau dua wilayah untuk trip 7 hari ke atas.",
+   "descEn": "A big country with four regions. One region per trip, or two for trips of 7 days or more.",
+   "minDays": 4,
+   "maxDays": 10,
+   "minPax": 2,
+   "leadDays": 30,
+   "maxHoursDay": 8,
+   "maxSpotsDay": 4,
+   "longLegHours": 4,
+   "longLegMode": "travel",
+   "travelDaySpots": 1,
+   "twoRegionDays": 7,
+   "regions": [
+    {
+     "id": "cn-bj",
+     "name": "Beijing dan sekitarnya",
+     "nameEn": "Beijing and around"
+    },
+    {
+     "id": "cn-sh",
+     "name": "Shanghai, Hangzhou, Suzhou",
+     "nameEn": "Shanghai, Hangzhou, Suzhou"
+    },
+    {
+     "id": "cn-cd",
+     "name": "Chengdu dan Chongqing",
+     "nameEn": "Chengdu and Chongqing"
+    },
+    {
+     "id": "cn-gl",
+     "name": "Guilin dan Yangshuo",
+     "nameEn": "Guilin and Yangshuo"
+    }
+   ],
+   "cities": [
+    {
+     "id": "cn-beijing",
+     "regionId": "cn-bj",
+     "name": "Beijing",
+     "nameEn": "Beijing",
+     "intlAirport": true,
+     "airport": "PEK",
+     "dayPrice": 1800000
+    },
+    {
+     "id": "cn-tianjin",
+     "regionId": "cn-bj",
+     "name": "Tianjin",
+     "nameEn": "Tianjin",
+     "intlAirport": false,
+     "airport": "",
+     "dayPrice": 1500000
+    },
+    {
+     "id": "cn-datong",
+     "regionId": "cn-bj",
+     "name": "Datong",
+     "nameEn": "Datong",
+     "intlAirport": false,
+     "airport": "",
+     "dayPrice": 1400000
+    },
+    {
+     "id": "cn-shanghai",
+     "regionId": "cn-sh",
+     "name": "Shanghai",
+     "nameEn": "Shanghai",
+     "intlAirport": true,
+     "airport": "PVG",
+     "dayPrice": 1900000
+    },
+    {
+     "id": "cn-suzhou",
+     "regionId": "cn-sh",
+     "name": "Suzhou",
+     "nameEn": "Suzhou",
+     "intlAirport": false,
+     "airport": "",
+     "dayPrice": 1500000
+    },
+    {
+     "id": "cn-hangzhou",
+     "regionId": "cn-sh",
+     "name": "Hangzhou",
+     "nameEn": "Hangzhou",
+     "intlAirport": true,
+     "airport": "HGH",
+     "dayPrice": 1600000
+    },
+    {
+     "id": "cn-chengdu",
+     "regionId": "cn-cd",
+     "name": "Chengdu",
+     "nameEn": "Chengdu",
+     "intlAirport": true,
+     "airport": "TFU",
+     "dayPrice": 1600000
+    },
+    {
+     "id": "cn-chongqing",
+     "regionId": "cn-cd",
+     "name": "Chongqing",
+     "nameEn": "Chongqing",
+     "intlAirport": true,
+     "airport": "CKG",
+     "dayPrice": 1500000
+    },
+    {
+     "id": "cn-leshan",
+     "regionId": "cn-cd",
+     "name": "Leshan",
+     "nameEn": "Leshan",
+     "intlAirport": false,
+     "airport": "",
+     "dayPrice": 1300000
+    },
+    {
+     "id": "cn-guilin",
+     "regionId": "cn-gl",
+     "name": "Guilin",
+     "nameEn": "Guilin",
+     "intlAirport": true,
+     "airport": "KWL",
+     "dayPrice": 1500000
+    },
+    {
+     "id": "cn-yangshuo",
+     "regionId": "cn-gl",
+     "name": "Yangshuo",
+     "nameEn": "Yangshuo",
+     "intlAirport": false,
+     "airport": "",
+     "dayPrice": 1400000
+    }
+   ],
+   "spots": [
+    {
+     "id": "cn-beijing-mutianyu",
+     "cityId": "cn-beijing",
+     "name": "Tembok Besar Mutianyu",
+     "nameEn": "Great Wall at Mutianyu",
+     "hours": 5,
+     "price": 650000
+    },
+    {
+     "id": "cn-beijing-forbidden",
+     "cityId": "cn-beijing",
+     "name": "Kota Terlarang",
+     "nameEn": "Forbidden City",
+     "hours": 3,
+     "price": 350000
+    },
+    {
+     "id": "cn-beijing-tiananmen",
+     "cityId": "cn-beijing",
+     "name": "Lapangan Tiananmen",
+     "nameEn": "Tiananmen Square",
+     "hours": 1,
+     "price": 0
+    },
+    {
+     "id": "cn-beijing-temple-heaven",
+     "cityId": "cn-beijing",
+     "name": "Kuil Surga",
+     "nameEn": "Temple of Heaven",
+     "hours": 2,
+     "price": 150000
+    },
+    {
+     "id": "cn-beijing-summer-palace",
+     "cityId": "cn-beijing",
+     "name": "Istana Musim Panas",
+     "nameEn": "Summer Palace",
+     "hours": 3,
+     "price": 250000
+    },
+    {
+     "id": "cn-beijing-hutong",
+     "cityId": "cn-beijing",
+     "name": "Hutong dan Houhai",
+     "nameEn": "Hutongs and Houhai",
+     "hours": 2,
+     "price": 300000
+    },
+    {
+     "id": "cn-tianjin-italian",
+     "cityId": "cn-tianjin",
+     "name": "Jalan Gaya Italia",
+     "nameEn": "Italian Style Street",
+     "hours": 2,
+     "price": 0
+    },
+    {
+     "id": "cn-tianjin-eye",
+     "cityId": "cn-tianjin",
+     "name": "Tianjin Eye",
+     "nameEn": "Tianjin Eye",
+     "hours": 1.5,
+     "price": 180000
+    },
+    {
+     "id": "cn-tianjin-ancient",
+     "cityId": "cn-tianjin",
+     "name": "Jalan Budaya Kuno",
+     "nameEn": "Ancient Culture Street",
+     "hours": 1.5,
+     "price": 0
+    },
+    {
+     "id": "cn-datong-yungang",
+     "cityId": "cn-datong",
+     "name": "Gua Yungang",
+     "nameEn": "Yungang Grottoes",
+     "hours": 3,
+     "price": 280000
+    },
+    {
+     "id": "cn-datong-hanging",
+     "cityId": "cn-datong",
+     "name": "Kuil Gantung Xuankong",
+     "nameEn": "Hanging Temple",
+     "hours": 3,
+     "price": 300000
+    },
+    {
+     "id": "cn-shanghai-bund",
+     "cityId": "cn-shanghai",
+     "name": "The Bund",
+     "nameEn": "The Bund",
+     "hours": 2,
+     "price": 0
+    },
+    {
+     "id": "cn-shanghai-yu",
+     "cityId": "cn-shanghai",
+     "name": "Taman Yu",
+     "nameEn": "Yu Garden",
+     "hours": 2,
+     "price": 120000
+    },
+    {
+     "id": "cn-shanghai-pearl",
+     "cityId": "cn-shanghai",
+     "name": "Menara Oriental Pearl",
+     "nameEn": "Oriental Pearl Tower",
+     "hours": 2,
+     "price": 450000
+    },
+    {
+     "id": "cn-shanghai-disney",
+     "cityId": "cn-shanghai",
+     "name": "Shanghai Disneyland",
+     "nameEn": "Shanghai Disneyland",
+     "hours": 8,
+     "price": 1500000
+    },
+    {
+     "id": "cn-shanghai-zhujiajiao",
+     "cityId": "cn-shanghai",
+     "name": "Kota air Zhujiajiao",
+     "nameEn": "Zhujiajiao water town",
+     "hours": 4,
+     "price": 350000
+    },
+    {
+     "id": "cn-suzhou-humble",
+     "cityId": "cn-suzhou",
+     "name": "Taman Humble Administrator",
+     "nameEn": "Humble Administrator's Garden",
+     "hours": 2.5,
+     "price": 200000
+    },
+    {
+     "id": "cn-suzhou-pingjiang",
+     "cityId": "cn-suzhou",
+     "name": "Jalan Pingjiang",
+     "nameEn": "Pingjiang Road",
+     "hours": 2,
+     "price": 0
+    },
+    {
+     "id": "cn-suzhou-tiger",
+     "cityId": "cn-suzhou",
+     "name": "Bukit Harimau",
+     "nameEn": "Tiger Hill",
+     "hours": 2,
+     "price": 180000
+    },
+    {
+     "id": "cn-hangzhou-westlake",
+     "cityId": "cn-hangzhou",
+     "name": "Danau Barat dan perahu",
+     "nameEn": "West Lake boat ride",
+     "hours": 3,
+     "price": 250000
+    },
+    {
+     "id": "cn-hangzhou-lingyin",
+     "cityId": "cn-hangzhou",
+     "name": "Kuil Lingyin",
+     "nameEn": "Lingyin Temple",
+     "hours": 2.5,
+     "price": 200000
+    },
+    {
+     "id": "cn-hangzhou-longjing",
+     "cityId": "cn-hangzhou",
+     "name": "Kebun teh Longjing",
+     "nameEn": "Longjing tea village",
+     "hours": 2,
+     "price": 150000
+    },
+    {
+     "id": "cn-chengdu-panda",
+     "cityId": "cn-chengdu",
+     "name": "Pusat Panda Chengdu",
+     "nameEn": "Chengdu Panda Base",
+     "hours": 3,
+     "price": 350000
+    },
+    {
+     "id": "cn-chengdu-jinli",
+     "cityId": "cn-chengdu",
+     "name": "Jalan Kuno Jinli",
+     "nameEn": "Jinli Ancient Street",
+     "hours": 1.5,
+     "price": 0
+    },
+    {
+     "id": "cn-chengdu-wenshu",
+     "cityId": "cn-chengdu",
+     "name": "Kuil Wenshu",
+     "nameEn": "Wenshu Monastery",
+     "hours": 1.5,
+     "price": 50000
+    },
+    {
+     "id": "cn-chengdu-hotpot",
+     "cityId": "cn-chengdu",
+     "name": "Kelas masak hotpot",
+     "nameEn": "Hotpot cooking class",
+     "hours": 2.5,
+     "price": 450000
+    },
+    {
+     "id": "cn-chongqing-hongyadong",
+     "cityId": "cn-chongqing",
+     "name": "Hongyadong",
+     "nameEn": "Hongyadong",
+     "hours": 2,
+     "price": 0
+    },
+    {
+     "id": "cn-chongqing-ciqikou",
+     "cityId": "cn-chongqing",
+     "name": "Kota tua Ciqikou",
+     "nameEn": "Ciqikou old town",
+     "hours": 2,
+     "price": 0
+    },
+    {
+     "id": "cn-chongqing-liziba",
+     "cityId": "cn-chongqing",
+     "name": "Kereta tembus gedung Liziba",
+     "nameEn": "Liziba monorail station",
+     "hours": 1,
+     "price": 50000
+    },
+    {
+     "id": "cn-leshan-buddha",
+     "cityId": "cn-leshan",
+     "name": "Buddha Raksasa Leshan",
+     "nameEn": "Leshan Giant Buddha",
+     "hours": 4,
+     "price": 450000
+    },
+    {
+     "id": "cn-guilin-reed",
+     "cityId": "cn-guilin",
+     "name": "Gua Seruling Buluh",
+     "nameEn": "Reed Flute Cave",
+     "hours": 2,
+     "price": 250000
+    },
+    {
+     "id": "cn-guilin-elephant",
+     "cityId": "cn-guilin",
+     "name": "Bukit Belalai Gajah",
+     "nameEn": "Elephant Trunk Hill",
+     "hours": 1.5,
+     "price": 150000
+    },
+    {
+     "id": "cn-guilin-licruise",
+     "cityId": "cn-guilin",
+     "name": "Pelayaran Sungai Li",
+     "nameEn": "Li River cruise",
+     "hours": 5,
+     "price": 1100000
+    },
+    {
+     "id": "cn-yangshuo-weststreet",
+     "cityId": "cn-yangshuo",
+     "name": "West Street",
+     "nameEn": "West Street",
+     "hours": 2,
+     "price": 0
+    },
+    {
+     "id": "cn-yangshuo-yulong",
+     "cityId": "cn-yangshuo",
+     "name": "Rakit bambu Sungai Yulong",
+     "nameEn": "Yulong River bamboo rafting",
+     "hours": 3,
+     "price": 400000
+    },
+    {
+     "id": "cn-yangshuo-bike",
+     "cityId": "cn-yangshuo",
+     "name": "Bersepeda di desa karst",
+     "nameEn": "Countryside karst bike ride",
+     "hours": 3,
+     "price": 250000
+    }
+   ],
+   "legs": [
+    {
+     "a": "cn-beijing",
+     "b": "cn-tianjin",
+     "hours": 0.5,
+     "price": 150000,
+     "mode": "Kereta cepat",
+     "modeEn": "High-speed train"
+    },
+    {
+     "a": "cn-beijing",
+     "b": "cn-datong",
+     "hours": 2,
+     "price": 250000,
+     "mode": "Kereta cepat",
+     "modeEn": "High-speed train"
+    },
+    {
+     "a": "cn-beijing",
+     "b": "cn-shanghai",
+     "hours": 4.5,
+     "price": 1100000,
+     "mode": "Kereta cepat",
+     "modeEn": "High-speed train"
+    },
+    {
+     "a": "cn-shanghai",
+     "b": "cn-suzhou",
+     "hours": 0.5,
+     "price": 100000,
+     "mode": "Kereta cepat",
+     "modeEn": "High-speed train"
+    },
+    {
+     "a": "cn-shanghai",
+     "b": "cn-hangzhou",
+     "hours": 1,
+     "price": 150000,
+     "mode": "Kereta cepat",
+     "modeEn": "High-speed train"
+    },
+    {
+     "a": "cn-suzhou",
+     "b": "cn-hangzhou",
+     "hours": 1.5,
+     "price": 180000,
+     "mode": "Kereta cepat",
+     "modeEn": "High-speed train"
+    },
+    {
+     "a": "cn-shanghai",
+     "b": "cn-chengdu",
+     "hours": 6,
+     "price": 1800000,
+     "mode": "Pesawat (termasuk ke bandara)",
+     "modeEn": "Flight (incl. airport time)"
+    },
+    {
+     "a": "cn-chengdu",
+     "b": "cn-chongqing",
+     "hours": 1.5,
+     "price": 300000,
+     "mode": "Kereta cepat",
+     "modeEn": "High-speed train"
+    },
+    {
+     "a": "cn-chengdu",
+     "b": "cn-leshan",
+     "hours": 1,
+     "price": 150000,
+     "mode": "Kereta cepat",
+     "modeEn": "High-speed train"
+    },
+    {
+     "a": "cn-guilin",
+     "b": "cn-yangshuo",
+     "hours": 1.5,
+     "price": 200000,
+     "mode": "Mobil",
+     "modeEn": "Car"
+    },
+    {
+     "a": "cn-chongqing",
+     "b": "cn-guilin",
+     "hours": 4,
+     "price": 700000,
+     "mode": "Kereta cepat",
+     "modeEn": "High-speed train"
+    }
+   ]
+  },
+  {
+   "id": "kr",
+   "name": "Korea Selatan",
+   "nameEn": "South Korea",
+   "direction": "out",
+   "active": true,
+   "image": "img/trip/seoul.webp",
+   "ticketPrice": 6500000,
+   "desc": "Tiga wilayah: Seoul, Busan, dan Pulau Jeju. Dua wilayah untuk trip 6 hari ke atas.",
+   "descEn": "Three regions: Seoul, Busan and Jeju Island. Two regions for trips of 6 days or more.",
+   "minDays": 3,
+   "maxDays": 8,
+   "minPax": 2,
+   "leadDays": 21,
+   "maxHoursDay": 8,
+   "maxSpotsDay": 4,
+   "longLegHours": 3,
+   "longLegMode": "travel",
+   "travelDaySpots": 1,
+   "twoRegionDays": 6,
+   "regions": [
+    {
+     "id": "kr-seoul",
+     "name": "Seoul dan sekitarnya",
+     "nameEn": "Seoul and around"
+    },
+    {
+     "id": "kr-busan",
+     "name": "Busan dan selatan",
+     "nameEn": "Busan and the south"
+    },
+    {
+     "id": "kr-jeju",
+     "name": "Pulau Jeju",
+     "nameEn": "Jeju Island"
+    }
+   ],
+   "cities": [
+    {
+     "id": "kr-seoul",
+     "regionId": "kr-seoul",
+     "name": "Seoul",
+     "nameEn": "Seoul",
+     "intlAirport": true,
+     "airport": "ICN",
+     "dayPrice": 2000000
+    },
+    {
+     "id": "kr-chuncheon",
+     "regionId": "kr-seoul",
+     "name": "Chuncheon dan Pulau Nami",
+     "nameEn": "Chuncheon and Nami Island",
+     "intlAirport": false,
+     "airport": "",
+     "dayPrice": 1700000
+    },
+    {
+     "id": "kr-busan",
+     "regionId": "kr-busan",
+     "name": "Busan",
+     "nameEn": "Busan",
+     "intlAirport": true,
+     "airport": "PUS",
+     "dayPrice": 1800000
+    },
+    {
+     "id": "kr-gyeongju",
+     "regionId": "kr-busan",
+     "name": "Gyeongju",
+     "nameEn": "Gyeongju",
+     "intlAirport": false,
+     "airport": "",
+     "dayPrice": 1600000
+    },
+    {
+     "id": "kr-jeju",
+     "regionId": "kr-jeju",
+     "name": "Jeju",
+     "nameEn": "Jeju",
+     "intlAirport": true,
+     "airport": "CJU",
+     "dayPrice": 1900000
+    }
+   ],
+   "spots": [
+    {
+     "id": "kr-seoul-gyeongbok",
+     "cityId": "kr-seoul",
+     "name": "Istana Gyeongbokgung dengan hanbok",
+     "nameEn": "Gyeongbokgung Palace in hanbok",
+     "hours": 3,
+     "price": 350000
+    },
+    {
+     "id": "kr-seoul-bukchon",
+     "cityId": "kr-seoul",
+     "name": "Desa Hanok Bukchon",
+     "nameEn": "Bukchon Hanok Village",
+     "hours": 1.5,
+     "price": 0
+    },
+    {
+     "id": "kr-seoul-myeongdong",
+     "cityId": "kr-seoul",
+     "name": "Belanja di Myeongdong",
+     "nameEn": "Myeongdong shopping street",
+     "hours": 2,
+     "price": 0
+    },
+    {
+     "id": "kr-seoul-namsan",
+     "cityId": "kr-seoul",
+     "name": "Menara N Seoul",
+     "nameEn": "N Seoul Tower",
+     "hours": 2,
+     "price": 250000
+    },
+    {
+     "id": "kr-seoul-lotte",
+     "cityId": "kr-seoul",
+     "name": "Lotte World",
+     "nameEn": "Lotte World",
+     "hours": 6,
+     "price": 750000
+    },
+    {
+     "id": "kr-chuncheon-nami",
+     "cityId": "kr-chuncheon",
+     "name": "Pulau Nami",
+     "nameEn": "Nami Island",
+     "hours": 3,
+     "price": 250000
+    },
+    {
+     "id": "kr-chuncheon-petite",
+     "cityId": "kr-chuncheon",
+     "name": "Petite France",
+     "nameEn": "Petite France",
+     "hours": 2,
+     "price": 150000
+    },
+    {
+     "id": "kr-busan-gamcheon",
+     "cityId": "kr-busan",
+     "name": "Desa Budaya Gamcheon",
+     "nameEn": "Gamcheon Culture Village",
+     "hours": 2,
+     "price": 0
+    },
+    {
+     "id": "kr-busan-haeundae",
+     "cityId": "kr-busan",
+     "name": "Pantai Haeundae",
+     "nameEn": "Haeundae Beach",
+     "hours": 2,
+     "price": 0
+    },
+    {
+     "id": "kr-busan-haedong",
+     "cityId": "kr-busan",
+     "name": "Kuil Haedong Yonggungsa",
+     "nameEn": "Haedong Yonggungsa Temple",
+     "hours": 2,
+     "price": 0
+    },
+    {
+     "id": "kr-busan-jagalchi",
+     "cityId": "kr-busan",
+     "name": "Pasar Ikan Jagalchi",
+     "nameEn": "Jagalchi Fish Market",
+     "hours": 1.5,
+     "price": 300000
+    },
+    {
+     "id": "kr-gyeongju-bulguksa",
+     "cityId": "kr-gyeongju",
+     "name": "Kuil Bulguksa",
+     "nameEn": "Bulguksa Temple",
+     "hours": 2.5,
+     "price": 100000
+    },
+    {
+     "id": "kr-gyeongju-daereungwon",
+     "cityId": "kr-gyeongju",
+     "name": "Makam Kerajaan Daereungwon",
+     "nameEn": "Daereungwon Royal Tombs",
+     "hours": 1.5,
+     "price": 50000
+    },
+    {
+     "id": "kr-jeju-seongsan",
+     "cityId": "kr-jeju",
+     "name": "Puncak Seongsan Ilchulbong",
+     "nameEn": "Seongsan Ilchulbong",
+     "hours": 2.5,
+     "price": 100000
+    },
+    {
+     "id": "kr-jeju-manjang",
+     "cityId": "kr-jeju",
+     "name": "Gua Manjanggul",
+     "nameEn": "Manjanggul Cave",
+     "hours": 1.5,
+     "price": 80000
+    },
+    {
+     "id": "kr-jeju-hallasan",
+     "cityId": "kr-jeju",
+     "name": "Mendaki Hallasan (jalur pendek)",
+     "nameEn": "Hallasan hike (short trail)",
+     "hours": 6,
+     "price": 0
+    }
+   ],
+   "legs": [
+    {
+     "a": "kr-seoul",
+     "b": "kr-chuncheon",
+     "hours": 1.5,
+     "price": 200000,
+     "mode": "Mobil",
+     "modeEn": "Car"
+    },
+    {
+     "a": "kr-seoul",
+     "b": "kr-busan",
+     "hours": 2.5,
+     "price": 800000,
+     "mode": "Kereta KTX",
+     "modeEn": "KTX train"
+    },
+    {
+     "a": "kr-busan",
+     "b": "kr-gyeongju",
+     "hours": 1,
+     "price": 150000,
+     "mode": "Mobil",
+     "modeEn": "Car"
+    },
+    {
+     "a": "kr-seoul",
+     "b": "kr-jeju",
+     "hours": 3.5,
+     "price": 1200000,
+     "mode": "Pesawat (termasuk ke bandara)",
+     "modeEn": "Flight (incl. airport time)"
+    },
+    {
+     "a": "kr-busan",
+     "b": "kr-jeju",
+     "hours": 3.5,
+     "price": 1100000,
+     "mode": "Pesawat (termasuk ke bandara)",
+     "modeEn": "Flight (incl. airport time)"
+    }
+   ]
+  }
+ ]
+}

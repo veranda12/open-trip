@@ -42,7 +42,7 @@ class Notify
             }
             $b = db_connect()->table('bookings')->where('id', $bookingId)->get()->getRowArray();
             if ($b) {
-                self::deliver($set, 'Permintaan private trip baru ' . $bookingId, self::compose($trips, $b));
+                self::deliver($set, 'Permintaan custom trip baru ' . $bookingId, self::compose($trips, $b));
             }
         } catch (Throwable $e) {
             log_message('error', '[notify] private request {id}: {m}', ['id' => $bookingId, 'm' => $e->getMessage()]);
@@ -145,24 +145,31 @@ class Notify
             $names = array_column($trips->destinations(), 'name', 'id');
             $dests = implode(', ', array_map(static fn ($id) => $names[$id] ?? $id, (array) json_decode($b['dest_ids'] ?: '[]', true)));
             $q     = (array) json_decode($b['quote'] ?: '{}', true);
+            if (! empty($q['custom'])) {
+                $dests = (string) ($q['country'] ?? '');
+            }
             $wa    = self::phone((string) $b['wa']);
             $lines = [
-                'PERMINTAAN PRIVATE TRIP BARU', '',
+                'PERMINTAAN CUSTOM TRIP BARU', '',
                 'Kode: ' . $b['id'],
                 'Nama: ' . $b['name'],
                 'WhatsApp: ' . ($wa !== '' ? '+' . $wa . ' (https://wa.me/' . $wa . ')' : $b['wa']),
                 'Email: ' . ($b['email'] ?: '-'),
                 'Arah: ' . ($b['direction'] === 'in' ? 'Dari luar negeri ke Indonesia' : 'Dari Indonesia ke luar negeri'),
-                'Destinasi: ' . $dests,
+                (! empty($q['custom']) ? 'Negara: ' : 'Destinasi: ') . $dests,
                 'Lama: ' . ($q['days'] ?? '-') . ' hari · ' . (int) $b['pax'] . ' orang · mulai ' . ($b['date'] ? tanggal($b['date']) : 'tanggal menyusul'),
                 'Tiket pesawat: ' . ($b['ticket_mode'] === 'self' ? 'beli sendiri' : 'dibelikan kami'),
                 'Estimasi: ' . rupiah((int) $b['total']),
             ];
+            foreach ((array) ($q['itinerary'] ?? []) as $i => $d) {
+                $lines[] = 'Hari ' . ($i + 1) . ': ' . $d['city'] . (! empty($d['leg']) ? ' (dari ' . $d['leg']['from'] . ', ' . Trips::hours((float) $d['leg']['hours'], 'id') . ' jam)' : '')
+                    . ' · ' . ($d['spots'] ? implode(', ', array_column($d['spots'], 'name')) : 'hari bebas');
+            }
             if (trim((string) $b['note']) !== '') {
                 $lines[] = 'Catatan: ' . trim((string) $b['note']);
             }
             $lines[] = '';
-            $lines[] = 'Hubungi customer, lalu isi harga final di panel: ' . base_url('owner');
+            $lines[] = 'Hubungi customer, lalu setujui (isi harga final) atau tolak di panel: ' . base_url('owner');
 
             return implode("\n", $lines);
         } finally {

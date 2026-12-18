@@ -11,7 +11,7 @@ use App\Libraries\Trips;
 
 /**
  * Public pages rendered on the server (real URLs, indexable), in Indonesian at the root and English under /en.
- * public/js/app.js only adds the interactive parts: intro, booking widget, private-trip builder, forms, modals.
+ * public/js/app.js only adds the interactive parts: intro, booking widget, custom trip builder, forms, modals.
  */
 class Pages extends BaseController
 {
@@ -25,7 +25,14 @@ class Pages extends BaseController
         'waitBtn', 'waitDone', 'fDir', 'needNameWa', 'seatsShort', 'pickDest', 'connErr', 'serverError', 'partSaved', 'partWarn', 'reviewThanks', 'cancel',
         'privSort', 'privSortDefault', 'privSortRating', 'privSortLow', 'privSortHigh', 'privFilterRating', 'privRatingAll', 'privSelect', 'privSelected', 'privFrom', 'privPerPerson', 'privNoMatch', 'privCount', 'privSearchLabel', 'privSearchPh', 'privFilterCountry', 'privFilterPrice',
         'pointsOffLine', 'favAdd', 'favAdded', 'favRemove', 'travelerSaved', 'travelerDeleteAsk', 'travelerEdit', 'travelerAdd', 'delete',
-        'loginToRequest', 'noAccount', 'toRegister', 'profileSaved', 'pwChanged', 'authPwShort', 'privDestMax', 'privDestOver', 'rmOut', 'rmIn', 'rmNote', 'daysLabel', 'cancelAsk', 'cancelYes', 'cancelled'];
+        'loginToRequest', 'noAccount', 'toRegister', 'profileSaved', 'pwChanged', 'authPwShort', 'privDestMax', 'privDestOver', 'rmOut', 'rmIn', 'rmNote', 'daysLabel', 'cancelAsk', 'cancelYes', 'cancelled',
+        // custom trip builder (rule texts come from public/js/customtrip.js keys)
+        'customTrip', 'ctH1', 'ctLead', 'ctPickCountry', 'ctNoCountries', 'ctChooseFirst', 'ctRules', 'ctRuleDay', 'ctRuleRegion1', 'ctRuleRegion2', 'ctRuleRegionAlways1',
+        'ctRuleAirport', 'ctRuleLead', 'ctRuleFar', 'ctRuleFarBlock', 'ctDayN', 'ctCity', 'ctCityPick', 'ctSpotsIn', 'ctNoSpots', 'ctMeter', 'ctLegLine', 'ctTravelDay',
+        'ctAddDay', 'ctRemoveDay', 'ctFreeDay', 'ctHoursN', 'ctStay', 'ctSpotsCost', 'ctLegsCost', 'ctFixFirst', 'ctAirportTag', 'ctRegionOf', 'ctSpotPrice',
+        'ctDaysRange', 'ctPaxRange', 'ctDateNeed', 'ctDateLead', 'badDate', 'ctDayNoCity', 'ctFirstAirport', 'ctLastAirport', 'ctNoLeg', 'ctLegBlocked',
+        'ctTravelDaySpots', 'ctSpotWrongCity', 'ctSpotTwice', 'ctSpotsMax', 'ctHoursMax', 'ctTwoRegions', 'ctOneRegionShort', 'ctOneRegion',
+        'ctNeedAirport', 'ctNoLegShort', 'ctTooFar', 'ctOtherRegion', 'ctTakenOn', 'ctFull', 'ctFullTravel', 'ctNoTime', 'ctEarliest', 'ctApprovalNote', 'ctOtherRegionMove', 'ctMovedRegion'];
 
     private string $lang = 'id';
     private ?array $state = null;
@@ -202,12 +209,26 @@ class Pages extends BaseController
                 'fav' => $me && in_array($p['id'], (new CustomerData())->favoriteIds($me['id']), true), 'points' => $me ? (new Points())->balance($me['id']) : 0]);
     }
 
-    public function private()
+    /**
+     * Custom trip builder (replaced the private trip page): one country, one city per day. The server renders the banner and
+     * the country list; public/js/app.js (initCustom) builds the days with the rules of public/js/customtrip.js.
+     */
+    public function custom()
     {
         $this->boot();
+        $want = trim((string) $this->request->getGet('country'));
 
-        return $this->render('pages/private', 'private', t('tPrivate', [$this->brand()]), t('dPrivate'), 'private',
-            ['dir' => $this->request->getGet('dir') === 'in' ? 'in' : 'out', 'hero' => $this->state()['settings']['privateHero'] ?: 'img/private-hero.webp']);
+        return $this->render('pages/custom', 'custom', t('tCustom', [$this->brand()]), t('dCustom'), 'custom-trip',
+            ['dir' => $this->request->getGet('dir') === 'in' ? 'in' : 'out', 'want' => $want, 'hero' => $this->state()['settings']['privateHero'] ?: 'img/private-hero.webp']);
+    }
+
+    /** /private was the old private trip page: send visitors and search engines to the custom trip page. */
+    public function privateMoved()
+    {
+        $this->boot();
+        $q = $this->request->getGet('dir') === 'in' ? '?dir=in' : '';
+
+        return redirect()->to($this->abs('custom-trip') . $q, 301);
     }
 
     public function check()
@@ -434,7 +455,7 @@ class Pages extends BaseController
     {
         $t     = new Trips();
         $s     = $t->state(false);
-        $paths = ['', 'trip', 'destinasi', 'private', 'faq'];
+        $paths = ['', 'trip', 'destinasi', 'custom-trip', 'faq'];
         foreach ($s['packages'] as $p) {
             $paths[] = 'trip/' . rawurlencode($p['id']);
         }

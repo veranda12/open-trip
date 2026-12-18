@@ -39,6 +39,7 @@ class Trips
                 'settings'     => array_diff_key($this->settings(), array_flip(['notifyChannel', 'notifyChat', 'notifyEmail'])),
                 'destinations' => array_map(fn ($d) => $this->localDest($d, $lang), $dests),
                 'packages'     => array_map(fn ($p) => $this->localPkg($p, $lang), $pkgs),
+                'custom'       => array_map(fn ($c) => $this->localCustom($c, $lang), $this->customCountries(true)),
                 'bookings'     => [],
             ];
         }
@@ -52,6 +53,7 @@ class Trips
             'settings'     => $this->settings(),
             'destinations' => $dests,
             'packages'     => $pkgs,
+            'custom'       => $this->customCountries(),
             'bookings'     => array_map(fn ($r) => $this->bookingOut($r) + ['participants' => $parts[$r['id']] ?? []],
                 $this->db->table('bookings')->orderBy('created_at', 'DESC')->get()->getResultArray()),
             'promos'       => $this->promos(),
@@ -215,6 +217,7 @@ class Trips
             'subtotal' => (int) $r['subtotal'], 'discount' => (int) $r['discount'], 'promoCode' => $r['promo_code'], 'pointsUsed' => (int) $r['points_used'], 'total' => (int) $r['total'],
             'expiresAt' => $r['expires_at'], 'paidAt' => $r['paid_at'], 'payMethod' => $r['pay_method'], 'payNote' => $r['pay_note'],
             'name' => $r['name'], 'wa' => $r['wa'], 'email' => $r['email'], 'note' => (string) $r['note'], 'lang' => $r['lang'],
+            'ownerNote' => (string) ($r['owner_note'] ?? ''),
         ];
     }
 
@@ -302,18 +305,6 @@ class Trips
         $tickets = $mode === 'self' ? 0 : $ticket * $qty;
 
         return ['qty' => $qty, 'ticket' => $ticket, 'landUnit' => $pkg['landPrice'], 'land' => $land, 'tickets' => $tickets, 'total' => $land + $tickets, 'ticketMode' => $mode];
-    }
-
-    /** $days is the trip length the customer chose (the destinations' own day counts are not used for private trips). */
-    public static function quotePrivate(array $dests, int $pax, string $mode, int $days): array
-    {
-        $landUnit   = array_sum(array_column($dests, 'privatePrice'));
-        $ticketUnit = array_sum(array_column($dests, 'privateTicket'));
-        $land       = $landUnit * $pax;
-        $tickets    = $mode === 'self' ? 0 : $ticketUnit * $pax;
-
-        return ['pax' => $pax, 'days' => $days, 'landUnit' => $landUnit, 'ticketUnit' => $ticketUnit,
-            'land' => $land, 'tickets' => $tickets, 'total' => $land + $tickets, 'ticketMode' => $mode];
     }
 
     public static function promoDiscount(array $promo, int $subtotal): int
@@ -450,7 +441,8 @@ class Trips
         $row = ['id' => $this->newBookingCode(), 'customer_id' => $customer['id'], 'ticket_mode' => $mode, 'name' => $name, 'wa' => $wa, 'email' => $email,
             'lang' => $lang === 'en' ? 'en' : 'id', 'created_at' => date('Y-m-d H:i:s'), 'updated_at' => date('Y-m-d H:i:s')];
 
-        return ($in['kind'] ?? '') === 'private' ? $this->createPrivate($in, $row) : $this->createOpen($in, $row);
+        // custom trip requests (the old private trip builder sent kind 'private'; both now go through the custom trip rules)
+        return in_array($in['kind'] ?? '', ['custom', 'private'], true) ? $this->createCustom($in, $row) : $this->createOpen($in, $row);
     }
 
     private function createOpen(array $in, array $row): array
@@ -508,48 +500,57 @@ class Trips
         return $this->publicBooking($row['id'], $row['customer_id']) + ['booked' => $dep['booked'] + $qty];
     }
 
-    private function createPrivate(array $in, array $row): array
+    /**
+     * Custom trip request: one country, one city per day, attractions of that city only, within the owner's limits
+     * (app/Libraries/CustomTrip.php, same rules as the builder). Saved as kind 'private' with status 'permintaan': the owner
+     * approves it by sending the final price (setPrivatePrice) or turns it down (rejectRequest). Only then can the customer pay.
+     */
+    private function createCustom(array $in, array $row): array
     {
-        $dir = ($in['direction'] ?? '') === 'in' ? 'in' : 'out';
-        $ids = array_values(array_unique(array_map('strval', (array) ($in['destIds'] ?? []))));
-        $all = array_column($this->destinations(), null, 'id');
-        $ds  = [];
-        foreach ($ids as $id) {
-            if (! isset($all[$id]) || $all[$id]['direction'] !== $dir) {
-                throw new TripException(lang('Site.destUnavailable'));
+        $lang = $row['lang'];
+        $c    = null;
+        foreach ($this->customCountries(true) as $x) {
+            if ($x['id'] === (string) ($in['countryId'] ?? '')) {
+                $c = $x;
             }
-            $ds[] = $all[$id];
         }
-        if (! $ds) {
-            throw new TripException(lang('Site.pickDest'));
+        if (! $c) {
+            throw new TripException(lang('Site.ctNoCountry'));
         }
-        $days = (int) ($in['days'] ?? 0);
-        if ($days < 1 || $days > self::PRIVATE_MAX_DAYS) {
-            throw new TripException(lang('Site.badDays', [self::PRIVATE_MAX_DAYS]));
+        $days = array_slice(array_values(array_filter((array) ($in['days'] ?? []), 'is_array')), 0, self::PRIVATE_MAX_DAYS + 1);
+        $plan = ['days' => array_map(static fn ($d) => ['cityId' => (string) ($d['cityId'] ?? ''), 'spotIds' => array_slice(array_map('strval', (array) ($d['spotIds'] ?? [])), 0, 20)], $days),
+            'pax' => (int) ($in['pax'] ?? 0), 'date' => (string) ($in['date'] ?? '')];
+        $local   = $this->localCustom($c, $lang);
+        $checked = CustomTrip::check($local, $plan, self::today());
+        if ($checked['errors']) {
+            throw new TripException(self::ctMessage($checked['errors'][0], $lang));
         }
-        // owner capacity: at most privateDestPerDay destinations per trip day (same rule in app.js initPrivate)
-        $perDay = $this->settings()['privateDestPerDay'];
-        if ($perDay > 0 && count($ds) > $days * $perDay) {
-            throw new TripException(lang('Site.maxDest', [$days * $perDay, $days]));
-        }
-        $min = $this->settings()['privateMinPax'];
-        $pax = (int) ($in['pax'] ?? 0);
-        if ($pax < $min || $pax > 60) {
-            throw new TripException(lang('Site.paxRange', [$min]));
-        }
-        $date = (string) ($in['date'] ?? '');
-        if ($date !== '' && ! self::validDate($date)) {
-            throw new TripException(lang('Site.badDate'));
-        }
-        $quote = self::quotePrivate($ds, $pax, $row['ticket_mode'], $days);
+        $quote = CustomTrip::quote($local, $plan, $row['ticket_mode']) + ['custom' => true, 'countryId' => $c['id'], 'country' => $local['name'],
+            'itinerary' => CustomTrip::snapshot($checked)];
         $this->db->table('bookings')->insert($row + [
-            'kind' => 'private', 'status' => 'permintaan', 'direction' => $dir, 'dest_ids' => json_encode($ids), 'pax' => $pax,
-            'date' => $date ?: null, 'quote' => json_encode($quote), 'subtotal' => $quote['total'], 'total' => $quote['total'],
-            'note' => mb_substr(trim((string) ($in['note'] ?? '')), 0, 2000),
+            'kind' => 'private', 'status' => 'permintaan', 'direction' => $c['direction'], 'dest_ids' => '[]', 'pax' => $plan['pax'],
+            'title' => mb_substr('Custom trip ' . $local['name'], 0, 160), 'date' => $plan['date'], 'quote' => json_encode($quote, JSON_UNESCAPED_UNICODE),
+            'subtotal' => $quote['total'], 'total' => $quote['total'], 'note' => mb_substr(trim((string) ($in['note'] ?? '')), 0, 2000),
         ]);
-        Notify::privateRequest($row['id']); // tells the owner (WhatsApp/email, per Pengaturan); never fails the request
+        Notify::privateRequest($row['id']); // tells the owner (Telegram/email, per Pengaturan); never fails the request
 
         return $this->publicBooking($row['id'], $row['customer_id']);
+    }
+
+    /** One rule error from CustomTrip as a sentence in the page language (hours with a decimal comma in Indonesian). */
+    public static function ctMessage(array $e, string $lang): string
+    {
+        $args = array_map(static fn ($a) => is_float($a) ? self::hours($a, $lang) : $a, $e['args']);
+
+        return lang('Site.' . $e['key'], $args, $lang);
+    }
+
+    /** Hours with one decimal at most: "4,5" in Indonesian, "4.5" in English, "4" rather than "4,0". */
+    public static function hours(float $h, ?string $lang = null): string
+    {
+        $lang ??= site_lang();
+
+        return rtrim(rtrim(number_format($h, 1, $lang === 'en' ? '.' : ',', ''), '0'), '.,');
     }
 
     /** JA + 8 random characters (no 0/O/1/I), hard to guess unlike the old time-based code. */
@@ -918,6 +919,263 @@ class Trips
         }
     }
 
+    // ---------- custom trip catalogue ----------
+
+    /**
+     * Countries of the custom trip with their regions, cities, attractions and city-to-city travel times, as flat lists
+     * (the shape app/Libraries/CustomTrip.php and public/js/customtrip.js read). Both languages (owner shape).
+     */
+    public function customCountries(bool $onlyActive = false): array
+    {
+        $q = $this->db->table('ct_countries')->orderBy('position')->orderBy('name');
+        if ($onlyActive) {
+            $q->where('active', 1);
+        }
+        $rows = $q->get()->getResultArray();
+        if (! $rows) {
+            return [];
+        }
+        $ids = array_column($rows, 'id');
+        $by  = static function (array $list, string $key): array {
+            $out = [];
+            foreach ($list as $x) {
+                $out[$x[$key]][] = $x;
+            }
+
+            return $out;
+        };
+        $regions = $by($this->db->table('ct_regions')->whereIn('country_id', $ids)->orderBy('position')->get()->getResultArray(), 'country_id');
+        $cities  = $by($this->db->table('ct_cities')->whereIn('country_id', $ids)->orderBy('position')->get()->getResultArray(), 'country_id');
+        $legs    = $by($this->db->table('ct_legs')->whereIn('country_id', $ids)->orderBy('id')->get()->getResultArray(), 'country_id');
+        $cityIds = array_column(array_merge([], ...array_values($cities)), 'id');
+        $spots   = $cityIds ? $by($this->db->table('ct_spots')->whereIn('city_id', $cityIds)->orderBy('position')->get()->getResultArray(), 'city_id') : [];
+
+        return array_map(static function ($r) use ($regions, $cities, $legs, $spots) {
+            $cs = $cities[$r['id']] ?? [];
+
+            return [
+                'id' => $r['id'], 'name' => $r['name'], 'nameEn' => $r['name_en'], 'direction' => $r['direction'], 'active' => (bool) $r['active'],
+                'image' => $r['image'], 'desc' => (string) $r['description'], 'descEn' => (string) $r['description_en'], 'ticketPrice' => (int) $r['ticket_price'],
+                'minDays' => (int) $r['min_days'], 'maxDays' => (int) $r['max_days'], 'minPax' => (int) $r['min_pax'], 'leadDays' => (int) $r['lead_days'],
+                'maxHoursDay' => (float) $r['max_hours_day'], 'maxSpotsDay' => (int) $r['max_spots_day'], 'longLegHours' => (float) $r['long_leg_hours'],
+                'longLegMode' => $r['long_leg_mode'], 'travelDaySpots' => (int) $r['travel_day_spots'], 'twoRegionDays' => (int) $r['two_region_days'],
+                'regions' => array_map(static fn ($x) => ['id' => $x['id'], 'name' => $x['name'], 'nameEn' => $x['name_en']], $regions[$r['id']] ?? []),
+                'cities' => array_map(static fn ($x) => ['id' => $x['id'], 'regionId' => $x['region_id'], 'name' => $x['name'], 'nameEn' => $x['name_en'],
+                    'intlAirport' => (bool) $x['intl_airport'], 'airport' => (string) $x['airport'], 'dayPrice' => (int) $x['day_price']], $cs),
+                'spots' => array_merge([], ...array_map(static fn ($c) => array_map(static fn ($x) => ['id' => $x['id'], 'cityId' => $x['city_id'], 'name' => $x['name'],
+                    'nameEn' => $x['name_en'], 'hours' => (float) $x['hours'], 'price' => (int) $x['price']], $spots[$c['id']] ?? []), $cs)),
+                'legs' => array_map(static fn ($x) => ['a' => $x['city_a'], 'b' => $x['city_b'], 'hours' => (float) $x['hours'], 'price' => (int) $x['price'],
+                    'mode' => $x['mode'], 'modeEn' => $x['mode_en']], $legs[$r['id']] ?? []),
+            ];
+        }, $rows);
+    }
+
+    /** A custom trip country in one language (what visitors get). */
+    private function localCustom(array $c, string $lang): array
+    {
+        $p   = static fn (array $x) => ['name' => self::pick($x['name'], $x['nameEn'], $lang)] + $x;
+        $out = $p($c);
+        $out['desc']    = self::pick($c['desc'], $c['descEn'], $lang);
+        $out['regions'] = array_map($p, $c['regions']);
+        $out['cities']  = array_map($p, $c['cities']);
+        $out['spots']   = array_map($p, $c['spots']);
+        $out['legs']    = array_map(static fn ($l) => ['mode' => self::pick($l['mode'], $l['modeEn'], $lang)] + $l, $c['legs']);
+        foreach (['regions', 'cities', 'spots'] as $k) {
+            $out[$k] = array_map(static function ($x) { unset($x['nameEn']); return $x; }, $out[$k]);
+        }
+        $out['legs'] = array_map(static function ($x) { unset($x['modeEn']); return $x; }, $out['legs']);
+        unset($out['nameEn'], $out['descEn']);
+
+        return $out;
+    }
+
+    /**
+     * Owner saves one country with everything in it (regions, cities, attractions, travel times, limits). The country's old
+     * regions/cities/attractions/legs are replaced in one transaction; ids sent by the panel are kept, so nothing else moves.
+     */
+    public function saveCustomCountry(string $id, array $in): void
+    {
+        self::checkId($id);
+        $name = self::str($in['name'] ?? '', 80);
+        if ($name === '') {
+            throw new TripException('Isi nama negara dulu.');
+        }
+        $int   = static fn ($k, $min, $max, $def) => min($max, max($min, (int) ($in[$k] ?? $def)));
+        $hours = static fn ($v, $min, $max) => is_numeric($v) && (float) $v >= $min && (float) $v <= $max ? round((float) $v, 1) : null;
+        $minDays = $int('minDays', 1, self::PRIVATE_MAX_DAYS, 4);
+        $maxDays = $int('maxDays', 1, self::PRIVATE_MAX_DAYS, 10);
+        if ($maxDays < $minDays) {
+            throw new TripException('Lama trip maksimal tidak boleh kurang dari minimal.');
+        }
+        $maxHours = $hours($in['maxHoursDay'] ?? 8, 1, 16);
+        $longLeg  = $hours($in['longLegHours'] ?? 4, 0.5, 24);
+        if ($maxHours === null) {
+            throw new TripException('Batas jam per hari antara 1 dan 16 jam.');
+        }
+        if ($longLeg === null) {
+            throw new TripException('Batas perjalanan jauh antara 0,5 dan 24 jam.');
+        }
+        $maxSpots = $int('maxSpotsDay', 1, 10, 4);
+        $twoReg   = $int('twoRegionDays', 0, self::PRIVATE_MAX_DAYS, 7);
+        if ($twoReg === 1) {
+            throw new TripException('Dua wilayah: isi lama trip minimal 2 hari, atau 0 kalau selalu satu wilayah.');
+        }
+        $row = [
+            'name' => $name, 'name_en' => self::str($in['nameEn'] ?? '', 80), 'direction' => ($in['direction'] ?? '') === 'in' ? 'in' : 'out',
+            'active' => empty($in['active']) ? 0 : 1, 'image' => self::checkImage((string) ($in['image'] ?? '')),
+            'description' => self::str($in['desc'] ?? '', 2000), 'description_en' => self::str($in['descEn'] ?? '', 2000),
+            'ticket_price' => max(0, (int) ($in['ticketPrice'] ?? 0)), 'min_days' => $minDays, 'max_days' => $maxDays,
+            'min_pax' => $int('minPax', 1, CustomTrip::MAX_PAX, 2), 'lead_days' => $int('leadDays', 0, 365, 30),
+            'max_hours_day' => $maxHours, 'max_spots_day' => $maxSpots, 'long_leg_hours' => $longLeg,
+            'long_leg_mode' => ($in['longLegMode'] ?? '') === 'block' ? 'block' : 'travel',
+            'travel_day_spots' => $int('travelDaySpots', 0, $maxSpots, 1), 'two_region_days' => $twoReg, 'updated_at' => date('Y-m-d H:i:s'),
+        ];
+
+        // regions, cities, attractions, travel times: ids must be valid, unique, and not belong to another country
+        $taken = fn (string $table, string $col, array $ids) => $ids ? array_column(
+            $this->db->table($table)->select('id')->whereIn('id', $ids)->where($col . ' !=', $id)->get()->getResultArray(), 'id') : [];
+        $regions = [];
+        foreach ((array) ($in['regions'] ?? []) as $r) {
+            $rid = (string) ($r['id'] ?? '');
+            self::checkId($rid);
+            $rn = self::str($r['name'] ?? '', 120);
+            if ($rn === '') {
+                throw new TripException('Setiap wilayah perlu nama.');
+            }
+            if (isset($regions[$rid])) {
+                throw new TripException('Ada wilayah ganda.');
+            }
+            $regions[$rid] = ['id' => $rid, 'country_id' => $id, 'position' => count($regions), 'name' => $rn, 'name_en' => self::str($r['nameEn'] ?? '', 120)];
+        }
+        if (! $regions) {
+            throw new TripException('Tambahkan minimal satu wilayah.');
+        }
+        $cities = [];
+        foreach ((array) ($in['cities'] ?? []) as $c) {
+            $cid = (string) ($c['id'] ?? '');
+            self::checkId($cid);
+            $cn = self::str($c['name'] ?? '', 120);
+            if ($cn === '') {
+                throw new TripException('Setiap kota perlu nama.');
+            }
+            if (! isset($regions[(string) ($c['regionId'] ?? '')])) {
+                throw new TripException("Kota {$cn} belum masuk wilayah mana pun.");
+            }
+            if (isset($cities[$cid])) {
+                throw new TripException('Ada kota ganda.');
+            }
+            $ap = strtoupper(trim((string) ($c['airport'] ?? '')));
+            if ($ap !== '' && ! preg_match('/^[A-Z]{3}$/', $ap)) {
+                throw new TripException("Kode bandara {$cn} harus 3 huruf, misalnya PEK.");
+            }
+            $cities[$cid] = ['id' => $cid, 'country_id' => $id, 'region_id' => (string) $c['regionId'], 'position' => count($cities), 'name' => $cn,
+                'name_en' => self::str($c['nameEn'] ?? '', 120), 'intl_airport' => empty($c['intlAirport']) ? 0 : 1, 'airport' => $ap, 'day_price' => max(0, (int) ($c['dayPrice'] ?? 0))];
+        }
+        if (! array_filter($cities, static fn ($c) => $c['intl_airport'])) {
+            throw new TripException('Minimal satu kota harus punya bandara internasional, karena hari pertama dan terakhir harus di kota seperti itu.');
+        }
+        foreach ($regions as $r) {
+            if (! array_filter($cities, static fn ($c) => $c['region_id'] === $r['id'])) {
+                throw new TripException("Wilayah {$r['name']} belum punya kota.");
+            }
+        }
+        $spots = [];
+        foreach ((array) ($in['spots'] ?? []) as $sp) {
+            $sid = (string) ($sp['id'] ?? '');
+            self::checkId($sid);
+            $sn = self::str($sp['name'] ?? '', 120);
+            if ($sn === '' || ! isset($cities[(string) ($sp['cityId'] ?? '')])) {
+                throw new TripException('Setiap destinasi wisata perlu nama dan kota.');
+            }
+            $h = $hours($sp['hours'] ?? null, 0.5, 16);
+            if ($h === null) {
+                throw new TripException("Lama kunjungan {$sn} antara 0,5 dan 16 jam.");
+            }
+            if (isset($spots[$sid])) {
+                throw new TripException('Ada destinasi wisata ganda.');
+            }
+            $spots[$sid] = ['id' => $sid, 'city_id' => (string) $sp['cityId'], 'position' => count($spots), 'name' => $sn, 'name_en' => self::str($sp['nameEn'] ?? '', 120),
+                'hours' => $h, 'price' => max(0, (int) ($sp['price'] ?? 0))];
+        }
+        $legs = [];
+        foreach ((array) ($in['legs'] ?? []) as $l) {
+            $a = (string) ($l['a'] ?? '');
+            $b = (string) ($l['b'] ?? '');
+            if (! isset($cities[$a], $cities[$b]) || $a === $b) {
+                throw new TripException('Waktu tempuh: pilih dua kota yang berbeda.');
+            }
+            [$a, $b] = strcmp($a, $b) < 0 ? [$a, $b] : [$b, $a];
+            $h = $hours($l['hours'] ?? null, 0.1, 48);
+            if ($h === null) {
+                throw new TripException("Waktu tempuh {$cities[$a]['name']} ke {$cities[$b]['name']} antara 0,1 dan 48 jam.");
+            }
+            if (isset($legs["{$a}|{$b}"])) {
+                throw new TripException("Waktu tempuh {$cities[$a]['name']} ke {$cities[$b]['name']} diisi dua kali.");
+            }
+            $legs["{$a}|{$b}"] = ['country_id' => $id, 'city_a' => $a, 'city_b' => $b, 'hours' => $h, 'price' => max(0, (int) ($l['price'] ?? 0)),
+                'mode' => self::str($l['mode'] ?? '', 60), 'mode_en' => self::str($l['modeEn'] ?? '', 60)];
+        }
+        if ($taken('ct_regions', 'country_id', array_keys($regions)) || $taken('ct_cities', 'country_id', array_keys($cities))) {
+            throw new TripException('ID wilayah atau kota sudah dipakai negara lain. Muat ulang panel lalu coba lagi.');
+        }
+        if ($spots) {
+            $other = $this->db->table('ct_spots s')->select('s.id')->join('ct_cities c', 'c.id = s.city_id')->whereIn('s.id', array_keys($spots))
+                ->where('c.country_id !=', $id)->countAllResults();
+            if ($other) {
+                throw new TripException('ID destinasi wisata sudah dipakai negara lain. Muat ulang panel lalu coba lagi.');
+            }
+        }
+
+        $this->db->transException(true)->transStart();
+        $exists = $this->db->table('ct_countries')->where('id', $id)->countAllResults() > 0;
+        if ($exists) {
+            $this->db->table('ct_countries')->where('id', $id)->update($row);
+        } else {
+            $max = (int) ($this->db->table('ct_countries')->selectMax('position')->get()->getRow()->position ?? 0);
+            $this->db->table('ct_countries')->insert($row + ['id' => $id, 'position' => $max + 1, 'created_at' => date('Y-m-d H:i:s')]);
+        }
+        $this->clearCustomCountry($id);
+        $this->db->table('ct_regions')->insertBatch(array_values($regions));
+        $this->db->table('ct_cities')->insertBatch(array_values($cities));
+        if ($spots) {
+            $this->db->table('ct_spots')->insertBatch(array_values($spots));
+        }
+        if ($legs) {
+            $this->db->table('ct_legs')->insertBatch(array_values($legs));
+        }
+        $this->db->transComplete();
+    }
+
+    /** Removes the regions, cities, attractions and travel times of one country (children first, so no foreign key is in the way). */
+    private function clearCustomCountry(string $id): void
+    {
+        $this->db->table('ct_legs')->where('country_id', $id)->delete();
+        $cityIds = array_column($this->db->table('ct_cities')->select('id')->where('country_id', $id)->get()->getResultArray(), 'id');
+        if ($cityIds) {
+            $this->db->table('ct_spots')->whereIn('city_id', $cityIds)->delete();
+        }
+        $this->db->table('ct_cities')->where('country_id', $id)->delete();
+        $this->db->table('ct_regions')->where('country_id', $id)->delete();
+    }
+
+    /** Requests already made keep their own copy of the itinerary, so a country can go at any time. */
+    public function deleteCustomCountry(string $id): void
+    {
+        $this->db->transException(true)->transStart();
+        $this->clearCustomCountry($id);
+        $this->db->table('ct_countries')->where('id', $id)->delete();
+        $this->db->transComplete();
+    }
+
+    /** Loads the sample custom trip countries (China, South Korea) from custom-trip-data.json, replacing countries with the same id. */
+    public function loadCustomDemo(): void
+    {
+        $data = json_decode(file_get_contents(APPPATH . 'Database/Seeds/custom-trip-data.json'), true);
+        foreach ($data['countries'] as $c) {
+            $this->saveCustomCountry($c['id'], $c);
+        }
+    }
+
     public function deleteDestination(string $id): void
     {
         $d    = $this->db->table('destinations')->where('id', $id)->get()->getRowArray();
@@ -929,7 +1187,7 @@ class Trips
     }
 
     /**
-     * Owner confirms a private trip request with its final price: the customer can then pay it through Midtrans.
+     * Owner approves a custom trip request with its final price: the customer can then pay it through Midtrans.
      * Allowed while nothing is paid (request or awaiting payment); a new price also drops an unused Snap token,
      * because Midtrans keeps the old amount on it.
      */
@@ -950,6 +1208,31 @@ class Trips
             $now = date('Y-m-d H:i:s');
             $this->db->table('bookings')->where('id', $id)->update(['total' => $total, 'dp_amount' => $total, 'status' => 'menunggu_pembayaran',
                 'expires_at' => date('Y-m-d H:i:s', time() + $this->settings()['payExpiryHours'] * 3600), 'pay_token' => null, 'pay_token_until' => null, 'updated_at' => $now]);
+            $this->db->transComplete();
+        } catch (TripException $e) {
+            $this->db->transRollback();
+            throw $e;
+        }
+    }
+
+    /** Owner turns down a custom trip request that is not paid; the reason is shown to the customer on the booking page. */
+    public function rejectRequest(string $id, string $reason): void
+    {
+        $reason = trim($reason);
+        if ($reason === '' || mb_strlen($reason) > 500) {
+            throw new TripException('Tulis alasan penolakan (maksimal 500 huruf). Alasan ini tampil ke customer.');
+        }
+        $this->db->transException(true)->transStart();
+        try {
+            $b = $this->db->query('SELECT * FROM bookings WHERE id = ? FOR UPDATE', [$id])->getRowArray();
+            if (! $b) {
+                throw new TripException('Pesanan tidak ditemukan.', 404);
+            }
+            if ($b['kind'] !== 'private' || ! in_array($b['status'], self::CANCELLABLE, true) || $b['paid_at']) {
+                throw new TripException('Hanya permintaan custom trip yang belum dibayar yang bisa ditolak.', 409);
+            }
+            $this->db->table('bookings')->where('id', $id)->update(['status' => 'dibatalkan', 'owner_note' => $reason, 'pay_token' => null, 'pay_token_until' => null,
+                'updated_at' => date('Y-m-d H:i:s')]);
             $this->db->transComplete();
         } catch (TripException $e) {
             $this->db->transRollback();
@@ -1007,8 +1290,6 @@ class Trips
         $vals = [
             'brand' => mb_substr(trim((string) ($in['brand'] ?? '')), 0, 60) ?: 'Jelajah Awan',
             'whatsapp' => mb_substr(trim((string) ($in['whatsapp'] ?? '')), 0, 30), 'email' => $email,
-            'privateMinPax' => (string) max(1, (int) ($in['privateMinPax'] ?? 1)),
-            'privateDestPerDay' => (string) min(20, max(0, (int) ($in['privateDestPerDay'] ?? 0))),
             'payExpiryHours' => (string) min(720, max(1, (int) ($in['payExpiryHours'] ?? 24))),
             'notifyChannel' => $channel, 'notifyChat' => $notifyChat, 'notifyEmail' => $notifyEmail,
             'phone' => $phone, 'privateHero' => self::checkImage(trim((string) ($in['privateHero'] ?? ''))),
@@ -1076,7 +1357,8 @@ class Trips
     {
         $data = json_decode(file_get_contents(APPPATH . 'Database/Seeds/demo-data.json'), true);
         $this->db->transException(true)->transStart();
-        foreach (['reviews', 'waitlist', 'participants', 'promos', 'bookings', 'departures', 'package_destinations', 'packages', 'destinations', 'settings'] as $t) {
+        foreach (['reviews', 'waitlist', 'participants', 'promos', 'bookings', 'departures', 'package_destinations', 'packages', 'destinations', 'settings',
+            'ct_legs', 'ct_spots', 'ct_cities', 'ct_regions', 'ct_countries'] as $t) {
             $this->db->table($t)->emptyTable();
         }
         foreach ($data['settings'] as $k => $v) {
@@ -1091,6 +1373,7 @@ class Trips
         foreach ($data['promos'] ?? [] as $p) {
             $this->savePromo($p['code'], $p);
         }
+        $this->loadCustomDemo();
         $this->db->transComplete();
     }
 

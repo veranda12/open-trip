@@ -10,7 +10,8 @@ $pages = static function ($routes) {
     $routes->get('trip/(:segment)', 'Pages::trip/$1');
     $routes->get('destinasi', 'Pages::destinations');
     $routes->get('open-trip/(:segment)', 'Pages::country/$1');
-    $routes->get('private', 'Pages::private');
+    $routes->get('custom-trip', 'Pages::custom');
+    $routes->get('private', 'Pages::privateMoved'); // old link of the private trip builder
     $routes->get('cek-pesanan', 'Pages::check');
     $routes->get('pesanan/(:segment)', 'Pages::booking/$1');
     $routes->get('masuk', 'Pages::login');
@@ -82,6 +83,10 @@ $routes->group('api', ['namespace' => 'App\Controllers\Api'], static function ($
         $routes->delete('destinations/(:segment)', 'Owner::deleteDestination/$1');
         $routes->put('bookings/(:segment)/status', 'Owner::bookingStatus/$1');
         $routes->put('bookings/(:segment)/price', 'Owner::privatePrice/$1');
+        $routes->put('bookings/(:segment)/reject', 'Owner::rejectBooking/$1');
+        $routes->put('custom/(:segment)', 'Owner::saveCustom/$1');
+        $routes->delete('custom/(:segment)', 'Owner::deleteCustom/$1');
+        $routes->post('custom-demo', 'Owner::customDemo');
         $routes->put('settings', 'Owner::settings');
         $routes->post('notify-test', 'Owner::notifyTest');
         $routes->post('reset', 'Owner::reset');

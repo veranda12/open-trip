@@ -708,3 +708,41 @@ img.ac-av { object-fit: cover; }
 .pp { display: flex; flex-wrap: wrap; align-items: end; gap: 8px 10px; margin: 8px 0 4px; }
 .pp .field { margin: 0; width: 220px; }
 .pp small { flex-basis: 100%; }
+
+/* custom trip builder (pages/custom.php + initCustom in app.js) */
+.pv.ct { grid-template-columns: 260px minmax(0, 1fr) 340px; }
+.ct-countries { display: grid; gap: 8px; }
+.ct-country { display: grid; grid-template-columns: 52px 1fr; gap: 10px; align-items: center; padding: 6px; border: 1.5px solid var(--line); border-radius: 14px; background: var(--paper); text-align: left; cursor: pointer; font: inherit; color: var(--ink); }
+.ct-country:not(:has(img)) { grid-template-columns: 1fr; padding: 10px 12px; }
+.ct-country img { width: 52px; height: 52px; border-radius: 10px; object-fit: cover; }
+.ct-country strong { display: block; font-size: 15px; } .ct-country small { color: var(--muted); font-size: 13px; }
+.ct-country[aria-pressed="true"] { border-color: var(--sea); background: var(--lagoon-2); }
+.ct-rules { margin: 0; padding-left: 18px; display: grid; gap: 6px; font-size: 13px; color: var(--ink-2); }
+.ct-desc { margin: 0 0 14px; }
+.ct-day { margin-bottom: 14px; }
+.ct-day.has-err { box-shadow: inset 0 0 0 2px var(--coral), var(--shadow); }
+.ct-day-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 6px; } .ct-day-head h3 { margin: 0; font-size: 20px; }
+.ct-leg { margin: 0 0 10px; font-size: 14px; color: var(--ink-2); }
+.ct-spots { display: grid; gap: 2px; margin-top: 6px; }
+.ct-spots-h { margin: 0 0 4px; font-size: 13px; font-weight: 600; color: var(--ink-2); }
+.ct-spot { margin: 0; padding: 6px 0; align-items: flex-start; } .ct-spot strong { display: block; font-weight: 600; } .ct-spot small { color: var(--muted); font-size: 13px; }
+.ct-spot.is-off { opacity: .55; cursor: not-allowed; }
+.ct-meter { margin: 8px 0 0; font-size: 13px; font-weight: 600; color: var(--sea); } .ct-meter.is-over { color: var(--coral); }
+.ct-day .form-error { margin: 8px 0 0; }
+.ct-daybtns { display: flex; flex-wrap: wrap; gap: 10px; }
+.ct-errors { margin: 0 0 12px; } .ct-errors p { margin: 0 0 6px; } .ct-errors .form-error { font-weight: 500; }
+.book .breakdown .sub { font-size: 13px; color: var(--muted); }
+.book .note { margin: 0 0 12px; }
+.ct-itin { display: grid; gap: 10px; margin: 0; padding: 0; list-style: none; }
+.ct-itin li { padding: 10px 12px; border: 1.5px solid var(--line); border-radius: var(--r-sm); font-size: 14px; } .ct-itin li strong { display: block; } .ct-itin li small { color: var(--muted); }
+@media (max-width: 1100px) { .pv.ct { grid-template-columns: 240px minmax(0, 1fr); } }
+@media (max-width: 760px) { .pv.ct { grid-template-columns: 1fr; } }
+/* owner panel: custom trip editor rows */
+.ct-erows { display: grid; gap: 10px; margin-bottom: 18px; justify-items: start; }
+.ct-erow { display: grid; gap: 0 10px; align-items: end; width: 100%; padding: 10px 12px 0; border: 1.5px solid var(--line); border-radius: var(--r-sm); }
+.ct-erow > .btn { margin-bottom: 14px; }
+.ct-erow-r { grid-template-columns: 1fr 1fr auto; }
+.ct-erow-c { grid-template-columns: 1.2fr 1fr 1.2fr 1fr .7fr auto auto; } .ct-erow-c .check-row { margin-bottom: 26px; }
+.ct-erow-s { grid-template-columns: 1.4fr 1fr 1fr .6fr .8fr auto; }
+.ct-erow-l { grid-template-columns: 1fr 1fr .6fr .8fr 1fr 1fr auto; }
+@media (max-width: 900px) { .ct-erow-r, .ct-erow-c, .ct-erow-s, .ct-erow-l { grid-template-columns: 1fr 1fr; } .ct-erow-c .check-row { margin-bottom: 14px; } }

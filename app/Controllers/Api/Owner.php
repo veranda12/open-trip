@@ -106,6 +106,28 @@ class Owner extends BaseApi
         return $this->attempt(fn () => $this->done(fn (Trips $t) => $t->setPrivatePrice($id, (int) ($this->body()['total'] ?? 0)), static fn () => ['mail' => Mailer::privateBill($id)]));
     }
 
+
+    public function rejectBooking(string $id)
+    {
+        return $this->attempt(fn () => $this->done(fn (Trips $t) => $t->rejectRequest($id, (string) ($this->body()['reason'] ?? ''))));
+    }
+
+
+    public function saveCustom(string $id)
+    {
+        return $this->attempt(fn () => $this->done(fn (Trips $t) => $t->saveCustomCountry($id, $this->body())));
+    }
+
+    public function deleteCustom(string $id)
+    {
+        return $this->attempt(fn () => $this->done(fn (Trips $t) => $t->deleteCustomCountry($id)));
+    }
+
+    public function customDemo()
+    {
+        return $this->attempt(fn () => $this->done(fn (Trips $t) => $t->loadCustomDemo()));
+    }
+
     public function settings()
     {
         return $this->attempt(fn () => $this->done(fn (Trips $t) => $t->saveSettings($this->body())));

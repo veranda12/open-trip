@@ -256,7 +256,7 @@ function order_groups(array $orders): string
         $h .= '<section class="block order-group"><h2>' . t($title) . ' <span class="muted">(' . count($rows) . ')</span></h2><ul class="orders-list">';
         foreach ($rows as $o) {
             $url  = u('pesanan/' . rawurlencode($o['id']));
-            $name = $o['kind'] === 'private' ? t('bPrivate') : $o['title'];
+            $name = $o['kind'] === 'private' ? ((string) $o['title'] !== '' ? $o['title'] : t('bPrivate')) : $o['title'];
             $meta = [e($o['id']), $o['date'] ? tanggal($o['date']) : t('dateTbd'), t($o['kind'] === 'open' ? 'ticketsN' : 'paxN', [$o['people']])];
             [$due, $cls] = match ($o['status']) {
                 'menunggu_pembayaran' => [t('dueFull', [rupiah($o['total'])]) . ($o['expiresAt'] ? ' · ' . t('payBefore', [tanggal_jam($o['expiresAt'])]) : ''), 'due'],
@@ -365,29 +365,6 @@ function account_avatar(array $me, string $cls = 'ac-av'): string
     }
 
     return '<span class="' . $cls . '" aria-hidden="true">' . e(mb_strtoupper(mb_substr($me['name'], 0, 1)) ?: '?') . '</span>';
-}
-
-/**
- * Destination cards of the private-trip page; public/js/app.js (initPrivate) builds the same markup when the filters or the
- * chosen destinations change. $full = the day limit is reached, so destinations that are not chosen cannot be added.
- */
-function private_cards(array $list, array $chosen, bool $full, array $dests): string
-{
-    if (! $list) {
-        return '<div class="empty"><p>' . t('privNoMatch') . '</p></div>';
-    }
-    $h = '';
-    foreach ($list as $d) {
-        $on  = in_array($d['id'], $chosen, true);
-        $h  .= '<article class="pd' . ($on ? ' is-on' : '') . '"><div class="pd-img">' . cover($d, $dests, $d['name']) . '</div>'
-            . '<div class="pd-body"><span class="pd-loc">' . e($d['country']) . ($d['airport'] ? ' · ' . e($d['airport']) : '') . '</span><h3>' . e($d['name']) . '</h3>'
-            . ($d['rating'] !== null ? '<span class="pd-rate">★ ' . number_format($d['rating'], 1, site_lang() === 'en' ? '.' : ',', '') . ' <small>(' . $d['ratingN'] . ')</small></span>' : '')
-            . ($d['desc'] !== '' ? '<p class="muted">' . e(mb_strimwidth($d['desc'], 0, 110, '…')) . '</p>' : '') . '</div>'
-            . '<div class="pd-side"><small>' . t('privFrom') . '</small>' . ($d['privateStrike'] > $d['privatePrice'] ? '<s class="pd-strike">' . rupiah($d['privateStrike']) . '</s>' : '') . '<strong>' . rupiah($d['privatePrice']) . '</strong><small>' . t('privPerPerson') . '</small>'
-            . '<button type="button" class="btn ' . ($on ? 'btn-ink' : 'btn-line') . ' btn-sm pd-pick" data-id="' . e($d['id']) . '" aria-pressed="' . ($on ? 'true' : 'false') . '"' . ($full && ! $on ? ' disabled' : '') . '>' . t($on ? 'privSelected' : 'privSelect') . '</button></div></article>';
-    }
-
-    return $h;
 }
 
 /**

@@ -48,6 +48,11 @@ class Mailer
                 $idNames = array_column($trips->destinations(), 'name', 'id');
                 $dests = implode(', ', array_map(static fn ($id) => ($names[$id] ?? '') !== '' ? $names[$id] : ($idNames[$id] ?? $id), (array) json_decode($b['dest_ids'] ?: '[]', true)));
                 $q     = (array) json_decode($b['quote'] ?: '{}', true);
+                if (! empty($q['custom'])) {
+                    // custom trip: the country, then the cities in the order of the plan
+                    $cities = array_values(array_unique(array_column((array) ($q['itinerary'] ?? []), 'city')));
+                    $dests  = trim((string) ($q['country'] ?? '') . ($cities ? ': ' . implode(', ', $cities) : ''));
+                }
                 $set   = $trips->settings();
                 // the account that owns the booking (it may differ from the address the email goes to)
                 $acct  = (string) ($db->table('customers')->select('email')->where('id', (int) $b['customer_id'])->get()->getRow()->email ?? $b['email']);

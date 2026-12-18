@@ -14,12 +14,36 @@ Versi server dari situs open trip. Tampilan (HTML, CSS, animasi intro) sama pers
 composer install
 cp env .env              # lalu isi bagian database.default.* dan app.baseURL
 php spark migrate
-php spark db:seed DemoSeeder                 # data contoh
+php spark db:seed DemoSeeder                 # data contoh (termasuk custom trip China dan Korea)
 php spark owner:set owner@domain.com         # buat akun owner, password diminta (min. 10 karakter)
 php spark serve                              # http://localhost:8080
 ```
 
 Panel owner ada di `/owner` dan wajib login. Versi bahasa Inggris situs ada di `/en`.
+
+Database yang sudah berjalan: `php spark migrate` membuat tabel custom trip dan memperbarui jawaban FAQ bawaan tentang private trip (jawaban yang sudah diubah owner tidak disentuh). Contoh China dan Korea bisa dimuat tanpa menghapus pesanan lewat `php spark db:seed CustomTripSeeder` atau tombol "Muat contoh China dan Korea" di panel owner, menu Custom trip.
+
+## Custom trip
+
+Pengganti private trip, di `/custom-trip` (`/private` dialihkan ke sana). Customer memilih satu negara, lalu satu kota per hari dan tempat wisata di kota itu. Owner mengatur semuanya per negara di panel owner, menu Custom trip: wilayah, kota (harga per hari, bandara internasional), tempat wisata (lama kunjungan, harga tiket), waktu tempuh antar kota, dan angka aturan.
+
+Aturan yang dicek saat customer menyusun trip dan dicek ulang di server:
+
+- Satu negara per trip, satu kota per hari, tempat wisata hanya dari kota hari itu.
+- Satu wilayah per trip; trip mulai N hari (diatur owner, contoh 7) boleh dua wilayah. Memilih kota di wilayah lain memindahkan hari lain ke kota itu.
+- Kota berikutnya harus punya rute dari kota sebelumnya. Rute di atas batas jam (contoh 4 jam) menjadi hari perjalanan dengan sedikit tempat wisata, atau tidak boleh sama sekali (pilihan owner).
+- Batas jam per hari (tempat wisata + waktu pindah kota, contoh 8 jam) dan batas jumlah tempat wisata per hari (contoh 4).
+- Hari pertama dan terakhir di kota dengan bandara internasional.
+- Lama trip minimal dan maksimal, jumlah orang minimal, dan tanggal mulai paling cepat N hari dari hari ini (contoh 30).
+
+Estimasi per orang = harga per hari tiap kota + tiket tempat wisata + perjalanan antar kota, ditambah perkiraan tiket pesawat pulang pergi kalau dibelikan kami. Permintaan masuk ke Pesanan dengan status "Menunggu persetujuan". Owner menyetujui dengan mengisi harga final (customer lalu bisa membayar lewat Midtrans dan menerima email tagihan) atau menolak dengan alasan yang tampil di halaman pesanan customer.
+
+Aturan ada di dua tempat yang harus sama: `public/js/customtrip.js` (browser) dan `app/Libraries/CustomTrip.php` (server). Keduanya dites dengan kasus yang sama di `tests/_support/fixtures/custom-trip-cases.json`:
+
+```
+vendor/bin/phpunit
+node --test tests/js/customtrip.test.mjs
+```
 
 Pasang cron untuk melepas kursi pesanan yang lewat batas bayar (contoh tiap 15 menit):
 
@@ -34,7 +58,7 @@ Pembayaran open trip lewat Midtrans Snap: isi `MIDTRANS_SERVER_KEY`, `MIDTRANS_C
 
 Jadwal dan status penerbangan rombongan diambil dari AirLabs. Isi `AIRLABS_KEY = ...` di `.env`. Batas harian bawaannya 30 request, dan cek status berhenti di 25 supaya sisanya tetap bisa dipakai untuk mengambil jadwal. Keduanya bisa diubah lewat `AIRLABS_DAILY_LIMIT` dan `AIRLABS_STATUS_LIMIT`. Owner cukup mengisi nomor penerbangan di jadwal keberangkatan. Jadwal diambil saat paket disimpan, dan `flights:status` mengecek status mulai 9 jam sebelum berangkat.
 
-Customer harus login untuk memesan, mengirim permintaan private trip, membayar, mengisi data peserta, dan menulis ulasan. Melihat trip, jadwal, destinasi, dan cek pesanan tidak perlu login. Halaman akun ada di `/masuk`, `/daftar`, `/lupa-password`, dan `/akun`. Link reset password dikirim lewat email, jadi isi bagian email di `.env`:
+Customer harus login untuk memesan, mengirim permintaan custom trip, membayar, mengisi data peserta, dan menulis ulasan. Melihat trip, jadwal, destinasi, dan cek pesanan tidak perlu login. Halaman akun ada di `/masuk`, `/daftar`, `/lupa-password`, dan `/akun`. Link reset password dikirim lewat email, jadi isi bagian email di `.env`:
 
 ```
 email.protocol   = smtp
@@ -56,9 +80,9 @@ Untuk produksi: **isi `app.baseURL` dengan domain asli** (dipakai untuk `<base h
 ## Isi penting
 
 - `app/Libraries/Trips.php` semua baca/tulis data, aturan harga, pemesanan (kuota dikunci dengan `SELECT ... FOR UPDATE`).
-- `app/Controllers/Pages.php` halaman publik (beranda, `/trip`, `/trip/{id}`, `/destinasi`, `/private`, `/cek-pesanan`, `/pesanan/{kode}`, `/owner`), `sitemap.xml`, `robots.txt`, 404.
+- `app/Controllers/Pages.php` halaman publik (beranda, `/trip`, `/trip/{id}`, `/destinasi`, `/custom-trip`, `/cek-pesanan`, `/pesanan/{kode}`, `/owner`), `sitemap.xml`, `robots.txt`, 404.
 - `app/Views/layout.php` kerangka halaman + meta SEO (title, description, canonical, Open Graph, JSON-LD `TouristTrip`). `app/Views/pages/` isi tiap halaman. `app/Helpers/trip_helper.php` format rupiah/tanggal/kartu, setara dengan versi JS.
-- `public/js/app.js` hanya bagian interaktif: intro (sekali per kunjungan), widget pesan, penyusun private trip, modal, toast, panel owner.
+- `public/js/app.js` hanya bagian interaktif: intro (sekali per kunjungan), widget pesan, penyusun custom trip, modal, toast, panel owner.
 - `app/Controllers/Api/Site.php` API publik: `GET api/data`, `POST api/bookings`, `GET api/bookings/{kode}`.
 - `app/Controllers/Api/Owner.php` API owner (login, paket, destinasi, status pesanan, pengaturan, reset, upload foto). Dijaga filter `app/Filters/OwnerAuth.php`.
 - `app/Database/Migrations/` skema tabel, `app/Database/Seeds/` data contoh (`demo-data.json`).
