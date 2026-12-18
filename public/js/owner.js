@@ -9,6 +9,36 @@ const $$ = (sel, el = document) => [...el.querySelectorAll(sel)];
 const DIR_LONG = { out: 'Dari Indonesia ke luar negeri', in: 'Dari luar negeri ke Indonesia' };
 const LABEL = { pesanan: 'Pesanan', tunggu: 'Daftar tunggu', pesawat: 'Penerbangan', ulasan: 'Ulasan', paket: 'Paket', destinasi: 'Destinasi', custom: 'Master custom trip', private: 'Private trip', promo: 'Promo', faq: 'FAQ', pengaturan: 'Pengaturan', log: 'Aktivitas' };
 const GROUPS = [['Operasional', ['pesanan', 'tunggu', 'pesawat', 'ulasan']], ['Katalog', ['paket', 'private', 'destinasi', 'custom', 'promo', 'faq']], ['Sistem', ['pengaturan', 'log']]];
+const ICON = {
+  pesanan: '<path d="M6 3h12v18l-3-2-3 2-3-2-3 2zM9 8h6M9 12h6"/>',
+  tunggu: '<circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/>',
+  pesawat: '<path d="M2.5 15.5l19-6-1.8-2.7-6.7 2-5.5-4.6H5.6l2.9 5.6-3.8 1.1-1.9-1.9H1.5z"/>',
+  ulasan: '<path d="M12 3.8l2.5 5 5.5.8-4 3.9.9 5.5-4.9-2.6-4.9 2.6.9-5.5-4-3.9 5.5-.8z"/>',
+  paket: '<path d="M4 7.5l8-4 8 4v9l-8 4-8-4zM4 7.5l8 4 8-4M12 11.5v9"/>',
+  private: '<circle cx="9" cy="8.5" r="3"/><path d="M3.5 19a5.5 5.5 0 0 1 11 0M15.5 5.6a3 3 0 0 1 0 5.8M17 13.8a5.5 5.5 0 0 1 3.5 5.2"/>',
+  destinasi: '<path d="M12 21s-6.5-5.8-6.5-11a6.5 6.5 0 0 1 13 0c0 5.2-6.5 11-6.5 11z"/><circle cx="12" cy="10" r="2.4"/>',
+  custom: '<ellipse cx="12" cy="6" rx="7" ry="2.8"/><path d="M5 6v6c0 1.5 3.1 2.8 7 2.8s7-1.3 7-2.8V6M5 12v6c0 1.5 3.1 2.8 7 2.8s7-1.3 7-2.8v-6"/>',
+  promo: '<path d="M3.5 12.2V4h8.2l8.8 8.8-8.2 8.2z"/><circle cx="8" cy="8.5" r="1.4"/>',
+  faq: '<circle cx="12" cy="12" r="8.5"/><path d="M9.6 9.6a2.5 2.5 0 1 1 3.4 2.3c-.6.3-1 .8-1 1.5v.4M12 16.8h.01"/>',
+  pengaturan: '<path d="M4 7h10M18 7h2M4 17h4M12 17h8"/><circle cx="16" cy="7" r="2"/><circle cx="10" cy="17" r="2"/>',
+  log: '<path d="M3 12h4l2.5-6.5 5 13L17 12h4"/>',
+};
+const ico = (k) => `<svg class="os-ic" viewBox="0 0 24 24" aria-hidden="true">${ICON[k] || ''}</svg>`;
+const DESC = {
+  tunggu: 'Customer yang menunggu kursi kosong di tanggal yang sudah penuh.',
+  pesawat: 'Jadwal dan status penerbangan rombongan, diambil dari AirLabs.',
+  ulasan: 'Ulasan customer setelah trip selesai. Tampil setelah Anda setujui.',
+  paket: 'Paket open trip yang tampil di situs, lengkap dengan jadwal dan harga.',
+  private: 'Paket yang bisa dipesan untuk satu rombongan dengan tanggal sendiri.',
+  destinasi: 'Destinasi yang dipakai di paket open trip.',
+  custom: 'Negara, wilayah, kota, tempat wisata, dan rute untuk custom trip.',
+  promo: 'Kode potongan harga untuk pesanan open trip.',
+  faq: 'Pertanyaan yang sering ditanyakan customer, tampil di halaman FAQ.',
+  pengaturan: 'Brand, kontak, notifikasi pesanan, dan tampilan situs.',
+  log: 'Catatan login dan setiap perubahan yang dibuat dari panel ini.',
+};
+const greet = () => { const h = new Date().getHours(); return h < 11 ? 'Selamat pagi' : h < 15 ? 'Selamat siang' : h < 18 ? 'Selamat sore' : 'Selamat malam'; };
+const DIR_SHORT = { out: 'Ke luar negeri', in: 'Ke Indonesia' };
 const VIEW = () => ({ paket: listPackages, destinasi: listDests, custom: listCustom, private: listPrivate, pesanan: listBookings, tunggu: listWaitlist, promo: listPromos, faq: listFaqs, log: listAudit, ulasan: listReviews, pesawat: listFlights, pengaturan: settings });
 let bookingFilter = '';
 
@@ -35,7 +65,7 @@ function flightRows(s) {
   s.packages.forEach((p) => p.departures.forEach((d) => ['go', 'back'].forEach((leg) => d.flights?.[leg] && rows.push({ p, d, leg, f: d.flights[leg] }))));
   return rows.sort((a, b) => (a.f.dep || a.f.date).localeCompare(b.f.dep || b.f.date));
 }
-const head = (text, btn) => `<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;gap:10px;flex-wrap:wrap"><p class="muted" style="margin:0">${text}</p>${btn || ''}</div>`;
+const head = (text, btn) => `<div class="os-lead"><p>${text}</p>${btn ? `<div class="os-lead-r">${btn}</div>` : ''}</div>`;
 
 export async function renderOwner(main) {
   try { await S.ownerData(); } catch (e) {
@@ -56,7 +86,7 @@ function sub(pane, label) {
   const t = tabOf.get(pane);
   if (!t) return;
   t.sub = true; t.dirty = false;
-  t.bar.hidden = false;
+  t.bar.hidden = false; t.page.hidden = true;
   $('.os-crumb', t.bar).textContent = label;
   $('.os-back', t.bar).textContent = `← ${LABEL[t.key]}`;
   t.title = `${LABEL[t.key]} · ${label}`;
@@ -64,8 +94,10 @@ function sub(pane, label) {
 }
 
 function mountShell(main) {
+  document.body.classList.remove('owner-login');
   document.body.classList.add('owner-shell');
   const owner = S.load().owner;
+  const initial = (String(owner || 'O').trim()[0] || 'O').toUpperCase();
   const tabs = [];
   let active = null; let seq = 0;
   const counts = () => {
@@ -74,9 +106,10 @@ function mountShell(main) {
   };
   main.innerHTML = `<div class="os" id="os">
     <aside class="os-side" aria-label="Menu panel owner">
-      <div class="os-brand"><img src="img/logo.png" alt="" width="28" height="28"><span data-brand></span></div>
-      <nav>${GROUPS.map(([g, keys]) => `<div class="os-group"><h3>${g}</h3>${keys.map((k) => `<button type="button" class="os-item" data-k="${k}"><span>${LABEL[k]}</span><span class="os-n" hidden></span></button>`).join('')}</div>`).join('')}</nav>
-      <div class="os-foot"><a href="./" target="_blank" rel="noopener">Lihat situs ↗</a><span class="muted">Masuk sebagai ${esc(owner)}</span><a href="owner" id="logout">Keluar</a></div>
+      <div class="os-brand"><img src="img/logo.png" alt="" width="34" height="34"><span><span data-brand></span><small>Panel owner</small></span></div>
+      <nav>${GROUPS.map(([g, keys]) => `<div class="os-group"><h3>${g}</h3>${keys.map((k) => `<button type="button" class="os-item" data-k="${k}"><span class="os-ib">${ico(k)}</span><span class="os-il">${LABEL[k]}</span><span class="os-n" hidden></span></button>`).join('')}</div>`).join('')}</nav>
+      <div class="os-foot"><div class="os-user"><span class="os-av" aria-hidden="true">${esc(initial)}</span><span class="os-who"><strong>Owner</strong><small title="${esc(owner)}">${esc(owner)}</small></span></div>
+        <div class="os-links"><a href="./" target="_blank" rel="noopener">Lihat situs ↗</a><a href="owner" id="logout">Keluar</a></div></div>
     </aside>
     <div class="os-scrim" hidden></div>
     <div class="os-main">
@@ -103,8 +136,12 @@ function mountShell(main) {
     strip.innerHTML = tabs.map((t) => `<div class="os-tab" role="tab" tabindex="0" data-id="${t.id}" aria-selected="${t === active}" title="${esc(t.title)}"><span class="os-tt">${esc(t.title)}</span><button type="button" class="os-x" aria-label="Tutup tab ${esc(t.title)}" tabindex="-1">×</button></div>`).join('');
   };
   const showList = (t) => {
-    t.sub = false; t.dirty = false; t.bar.hidden = true;
+    t.sub = false; t.dirty = false; t.bar.hidden = true; t.page.hidden = false;
     t.title = LABEL[t.key]; t.seen = S.load();
+    $('.os-pi', t.page).innerHTML = ico(t.key);
+    $('.os-h', t.page).textContent = LABEL[t.key];
+    const wait = counts().pesanan;
+    $('.os-sub', t.page).textContent = t.key === 'pesanan' ? `${greet()}. ${wait ? `Ada ${wait} pesanan yang menunggu tindakan Anda.` : 'Tidak ada pesanan yang menunggu tindakan.'}` : DESC[t.key] || '';
     VIEW()[t.key](t.body, () => { showList(t); window.scrollTo(0, 0); });
     paint(); paintNav();
   };
@@ -121,9 +158,9 @@ function mountShell(main) {
     if (old) return activate(old);
     const view = document.createElement('div');
     view.className = 'os-view'; view.hidden = true;
-    view.innerHTML = '<div class="os-bar" hidden><button type="button" class="btn btn-line btn-sm os-back"></button><span class="os-crumb"></span></div><div class="os-body"></div>';
+    view.innerHTML = '<header class="os-page"><span class="os-pi"></span><div><h1 class="os-h"></h1><p class="os-sub"></p></div></header><div class="os-bar" hidden><button type="button" class="btn btn-line btn-sm os-back"></button><span class="os-crumb"></span></div><div class="os-body"></div>';
     views.append(view);
-    const t = { id: ++seq, key, title: LABEL[key], view, bar: $('.os-bar', view), body: $('.os-body', view), sub: false, dirty: false, scroll: 0, seen: null, paint };
+    const t = { id: ++seq, key, title: LABEL[key], view, bar: $('.os-bar', view), page: $('.os-page', view), body: $('.os-body', view), sub: false, dirty: false, scroll: 0, seen: null, paint };
     tabOf.set(t.body, t);
     t.body.addEventListener('input', () => { if (t.sub) t.dirty = true; });
     $('.os-back', t.bar).onclick = async () => {
@@ -162,12 +199,17 @@ function mountShell(main) {
 
 function loginForm(main) {
   document.body.classList.remove('owner-shell');
-  main.innerHTML = `<div class="wrap" style="max-width:560px"><div class="page-head"><h1>Panel owner</h1><p class="muted">Masuk untuk mengatur paket, destinasi, dan pesanan.</p></div>
-    <form class="block" id="lf"><label class="field"><span>Email</span><input class="input" name="email" type="email" autocomplete="username" required></label>
+  document.body.classList.add('owner-login');
+  main.innerHTML = `<div class="ol"><form class="ol-card" id="lf">
+    <div class="ol-brand"><img src="img/logo.png" alt="" width="36" height="36"><span data-brand></span></div>
+    <h1>Selamat datang kembali</h1><p class="muted">Masuk ke panel owner untuk mengatur paket, destinasi, dan pesanan.</p>
+    <label class="field"><span>Email</span><input class="input" name="email" type="email" autocomplete="username" required></label>
     <label class="field"><span>Password</span><input class="input" name="password" type="password" autocomplete="current-password" required></label>
     <label class="field" id="codef" hidden><span>Kode autentikator (6 angka)</span><input class="input" name="code" inputmode="numeric" autocomplete="one-time-code" maxlength="7"></label>
     <p class="form-error" role="alert" id="lferr" hidden></p>
-    <button class="btn btn-sun btn-block">Masuk</button></form><div style="height:60px"></div></div>`;
+    <button class="btn btn-sun btn-block">Masuk</button>
+    <a class="ol-back" href="./">← Kembali ke situs</a></form></div>`;
+  applyBrand();
   const f = $('#lf', main);
   f.onsubmit = async (e) => {
     e.preventDefault();
@@ -188,9 +230,13 @@ function loginForm(main) {
 // ---------- packages ----------
 function listPackages(pane, redraw) {
   const s = S.load();
-  pane.innerHTML = head(`${s.packages.length} paket. Harga per orang = harga darat + tiket pesawat.`, '<button class="btn btn-sun" id="addp">Tambah paket</button>') + `
-    <div class="rows">${s.packages.map((p) => `<div class="row"><div class="cover">${cover(p)}</div><div><strong>${esc(p.title)}</strong><div class="muted" style="font-size:14px">${DIR_LONG[p.direction]} · ${p.days} hari · mulai ${S.rupiah(S.fromPrice(p))} · ${S.upcoming(p).length} jadwal · ${p.itinerary.length ? p.itinerary.length + ' hari itinerary' : 'belum ada itinerary'}${p.titleEn ? '' : ' · teks Inggris belum diisi'}</div>${p.published ? '<span class="badge badge-sea">Tampil</span>' : '<span class="badge">Disembunyikan</span>'}</div>
-      <div class="acts"><button class="btn btn-line btn-sm" data-edit="${esc(p.id)}">Ubah</button><a class="btn btn-line btn-sm" href="trip/${esc(p.id)}">Lihat</a><button class="btn btn-line btn-sm" data-del="${esc(p.id)}">Hapus</button></div></div>`).join('')}</div>`;
+  const shown = s.packages.filter((p) => p.published).length;
+  pane.innerHTML = head(`${s.packages.length} paket, ${shown} tampil di situs. Harga per orang = harga darat + tiket pesawat.`, '<button class="btn btn-sun" id="addp">Tambah paket</button>') +
+    mt.table([{ t: 'Paket' }, { t: 'Arah' }, { t: 'Mulai dari', r: 1 }, { t: 'Jadwal', r: 1 }, { t: 'Status' }, { t: 'Aksi', r: 1 }],
+      s.packages.map((p) => `<tr>${mt.media(cover(p), p.title, `${p.days} hari · ${p.itinerary.length ? p.itinerary.length + ' hari itinerary' : 'itinerary belum diisi'}${p.titleEn ? '' : ' · teks Inggris belum diisi'}`)}
+        ${mt.text(DIR_SHORT[p.direction])}${mt.money(S.fromPrice(p))}${mt.num(`${S.upcoming(p).length} tanggal`)}${mt.pill(p.published, 'Tampil', 'Disembunyikan')}
+        ${mt.acts(mt.btn(`data-edit="${esc(p.id)}"`, 'Ubah'), mt.link(`trip/${esc(p.id)}`, 'Lihat', EYE), mt.btn(`data-del="${esc(p.id)}"`, 'Hapus', BIN, ' is-del'))}</tr>`),
+      'Belum ada paket. Tambah paket pertama Anda.');
   $('#addp').onclick = () => editPackage(pane, null, redraw);
   $$('[data-edit]', pane).forEach((b) => (b.onclick = () => editPackage(pane, b.dataset.edit, redraw)));
   $$('[data-del]', pane).forEach((b) => (b.onclick = async () => {
@@ -336,9 +382,11 @@ function editPackage(pane, id, redraw) {
 // ---------- destinations ----------
 function listDests(pane, redraw) {
   const s = S.load();
-  pane.innerHTML = head('Destinasi ini dipakai untuk paket open trip. Custom trip diatur di menu Custom trip.', '<button class="btn btn-sun" id="addd">Tambah destinasi</button>') + `
-    <div class="rows">${s.destinations.map((d) => `<div class="row"><div class="cover">${cover(d, d.name)}</div><div><strong>${esc(d.name)}, ${esc(d.country)}</strong><div class="muted" style="font-size:14px">${DIR_LONG[d.direction]} · ${d.days} hari · private ${S.rupiah(d.privatePrice)} + tiket ${S.rupiah(d.privateTicket)} per orang${d.requirements ? '' : ' · persyaratan belum diisi'}</div></div>
-      <div class="acts"><button class="btn btn-line btn-sm" data-edit="${esc(d.id)}">Ubah</button><button class="btn btn-line btn-sm" data-del="${esc(d.id)}">Hapus</button></div></div>`).join('')}</div>`;
+  pane.innerHTML = head('Destinasi ini dipakai untuk paket open trip. Custom trip diatur di menu Master custom trip.', '<button class="btn btn-sun" id="addd">Tambah destinasi</button>') +
+    mt.table([{ t: 'Destinasi' }, { t: 'Arah' }, { t: 'Lama', r: 1 }, { t: 'Private / orang', r: 1 }, { t: 'Tiket / orang', r: 1 }, { t: 'Persyaratan' }, { t: 'Aksi', r: 1 }],
+      s.destinations.map((d) => `<tr>${mt.media(cover(d, d.name), d.name, d.country)}${mt.text(DIR_SHORT[d.direction])}${mt.num(`${d.days} hari`)}${mt.money(d.privatePrice)}${mt.money(d.privateTicket)}
+        ${mt.pill(!!d.requirements, 'Lengkap', 'Belum diisi')}${mt.acts(mt.btn(`data-edit="${esc(d.id)}"`, 'Ubah'), mt.btn(`data-del="${esc(d.id)}"`, 'Hapus', BIN, ' is-del'))}</tr>`),
+      'Belum ada destinasi. Tambah destinasi pertama Anda.');
   $('#addd').onclick = () => editDest(pane, null, redraw);
   $$('[data-edit]', pane).forEach((b) => (b.onclick = () => editDest(pane, b.dataset.edit, redraw)));
   $$('[data-del]', pane).forEach((b) => (b.onclick = async () => {
@@ -421,7 +469,14 @@ const mt = {
   money: (n) => `<td class="r">${S.rupiah(n)}</td>`,
   pill: (on, yes = 'Aktif', no = 'Nonaktif') => `<td><span class="mt-pill${on ? '' : ' is-off'}">${on ? yes : no}</span></td>`,
   act: (attr) => `<td class="r"><button type="button" class="mt-act" ${attr}>${PENCIL}<span>Ubah</span></button></td>`,
+  // photo + name + grey line
+  media: (img, title, line) => `<td><div class="mt-media"><div class="cover mt-thumb">${img}</div><div class="mt-name"><strong>${esc(title)}</strong>${line ? `<small>${esc(line)}</small>` : ''}</div></div></td>`,
+  acts: (...items) => `<td class="r"><div class="mt-acts">${items.join('')}</div></td>`,
+  btn: (attr, label, icon = PENCIL, cls = '') => `<button type="button" class="mt-act${cls}" ${attr} aria-label="${label}">${icon}<span>${label}</span></button>`,
+  link: (href, label, icon) => `<a class="mt-act" href="${href}" target="_blank" rel="noopener" aria-label="${label}">${icon}<span>${label}</span></a>`,
 };
+const EYE = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12z"/><circle cx="12" cy="12" r="2.8"/></svg>';
+const BIN = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4.5 7h15M9.5 7V4.5h5V7M6.5 7l1 12.5h9l1-12.5"/></svg>';
 // form card: title strip, fields, then Hapus (when editing) on the left and Batal/Simpan on the right
 const mtForm = (title, body, { del = '', note = '' } = {}) => `<form class="mt-card mt-form" novalidate>
   <div class="mt-form-head"><h2>${title}</h2></div>
@@ -932,20 +987,27 @@ async function importCities(pane, cid, redraw) {
 }
 
 // ---------- private trip settings per package (same master table look) ----------
+// per person price the customer sees = private land price (or the package's land price) + the package's flight ticket
+const pvUnit = (p) => Number(p.private?.price) || Number(p.landPrice) || 0;
 function listPrivate(pane, redraw) {
   const s = S.load();
   const on = s.packages.filter((p) => p.private?.enabled).length;
   pane.innerHTML = head(`${on} dari ${s.packages.length} paket bisa dipesan private. Customer memilih tanggal dan jumlah orang sendiri, cek ketersediaan, lalu mengirim permintaan. Anda setujui di Pesanan, baru tagihan Midtrans terkirim.`, '<a class="btn btn-line" href="private-trip" target="_blank" rel="noopener">Lihat halaman ↗</a>') +
-    mt.table([{ t: 'Paket' }, { t: 'Rombongan', r: 1 }, { t: 'Harga private / orang', r: 1 }, { t: 'Biaya rombongan', r: 1 }, { t: 'Pesan paling lambat', r: 1 }, { t: 'Sekaligus', r: 1 }, { t: 'Status' }, { t: 'Aksi', r: 1 }],
+    mt.table([{ t: 'Paket' }, { t: 'Rombongan' }, { t: 'Harga per orang', r: 1 }, { t: 'Biaya rombongan', r: 1 }, { t: 'Contoh total', r: 1 }, { t: 'Pesan paling lambat', r: 1 }, { t: 'Status' }, { t: 'Aksi', r: 1 }],
       s.packages.map((p) => {
         const v = p.private || {};
-        const price = (v.price || p.landPrice);
-        return `<tr>${mt.name(p.title, `${p.days} hari · ${DIR_LONG[p.direction]}`)}${mt.num(v.enabled ? `${v.minPax}–${v.maxPax} orang` : '-')}
-          <td class="r"><div class="mt-two r"><span>${S.rupiah(price + p.ticketPrice)}</span><small>${v.price ? 'harga private' : 'harga darat paket'} + tiket</small></div></td>
-          ${mt.money(v.surcharge || 0)}${mt.num(v.enabled ? `${v.leadDays} hari` : '-')}${mt.num(v.enabled ? (v.groups ? `${v.groups} rombongan` : 'Tanpa batas') : '-')}
+        const unit = pvUnit(p); const ticket = Number(p.ticketPrice) || 0; const sur = Number(v.surcharge) || 0;
+        const strike = v.strike ? v.strike + ticket : 0;
+        const ex = v.enabled ? (unit + ticket) * v.minPax + sur : 0;
+        return `<tr>${mt.name(p.title, `${p.days} hari · ${DIR_SHORT[p.direction]}`)}
+          ${v.enabled ? mt.name(`${v.minPax} sampai ${v.maxPax} orang`, v.groups ? `maks. ${v.groups} rombongan per tanggal` : 'tanpa batas rombongan') : '<td><span class="mt-dash">-</span></td>'}
+          <td class="r"><div class="mt-two r"><span>${strike ? `<s class="mt-strike">${S.rupiah(strike)}</s> ` : ''}<b>${S.rupiah(unit + ticket)}</b></span><small>darat ${S.rupiah(unit)}${v.price ? '' : ' (harga paket)'} + tiket ${S.rupiah(ticket)}</small></div></td>
+          <td class="r"><div class="mt-two r"><span>${S.rupiah(sur)}</span><small>sekali per rombongan</small></div></td>
+          <td class="r">${v.enabled ? `<div class="mt-two r"><span>${S.rupiah(ex)}</span><small>${v.minPax} orang + biaya rombongan</small></div>` : '<span class="mt-dash">-</span>'}</td>
+          ${mt.num(v.enabled ? `${v.leadDays} hari` : '-')}
           ${mt.pill(v.enabled && p.published, 'Aktif', v.enabled ? 'Paket disembunyikan' : 'Nonaktif')}${mt.act(`data-pv="${esc(p.id)}"`)}</tr>`;
       }), 'Belum ada paket. Tambah dulu di menu Paket.',
-      'Harga yang tampil ke customer sudah termasuk tiket pesawat. Harga private 0 berarti pakai harga darat paket. Biaya rombongan dibayar sekali per rombongan. "Sekaligus" membatasi berapa rombongan private yang boleh jalan di tanggal yang sama.');
+      'Harga per orang yang tampil ke customer = harga darat private (atau harga darat paket kalau dikosongkan) + tiket pesawat dari menu Paket. Customer yang beli tiket sendiri tidak membayar tiket. Biaya rombongan dibayar sekali per rombongan, bukan per orang.');
   $$('[data-pv]', pane).forEach((b) => (b.onclick = () => editPrivate(pane, b.dataset.pv, redraw)));
 }
 
@@ -956,11 +1018,15 @@ function editPrivate(pane, id, redraw) {
   const rows = () => v.blackout.map((b, i) => `<div class="mt-row2"><label class="field"><span>Dari</span><input class="input" type="date" data-bo="${i}|from" value="${b.from}"></label><label class="field"><span>Sampai</span><input class="input" type="date" data-bo="${i}|to" value="${b.to}"></label><button type="button" class="btn btn-line btn-sm" data-borm="${i}">Hapus</button></div>`).join('');
   const html = mtForm(`Private trip ${esc(p.title)}`, `
     <label class="check-row full"><input type="checkbox" name="enabled"${v.enabled ? ' checked' : ''}><span>Paket ini bisa dipesan sebagai private trip</span></label>
+    <div class="mt-sec full"><h3>Harga</h3></div>
+    ${fld('Harga darat private per orang (Rp)', numIn('price', v.price || '', `min="0" step="50000" placeholder="${p.landPrice}"`), `Kosong atau 0 = pakai harga darat paket, ${S.rupiah(p.landPrice)}.`)}
+    <div class="field"><span>Tiket pesawat per orang</span><div class="pv-ro"><b>${S.rupiah(p.ticketPrice)}</b><small>Dari menu Paket, ditambahkan otomatis${p.allowSelfTicket ? '. Tidak dibayar customer yang beli tiket sendiri.' : '.'}</small></div></div>
+    ${fld('Harga coret darat per orang (Rp)', numIn('strike', v.strike || '', 'min="0" step="50000" placeholder="Opsional"'), 'Harga darat sebelum promo, harus lebih tinggi dari harga darat private. Di situs tiket ikut ditambahkan ke harga coret.')}
+    ${fld('Biaya rombongan private (Rp)', numIn('surcharge', v.surcharge || '', 'min="0" step="50000" placeholder="0"'), 'Sekali per rombongan, bukan per orang. Misalnya kendaraan dan pemandu khusus.')}
+    <div class="pv-sum full" id="pvsum" aria-live="polite"></div>
+    <div class="mt-sec full"><h3>Rombongan dan tanggal</h3></div>
     ${fld('Minimal orang', numIn('minPax', v.minPax, 'min="1" max="50"'))}
     ${fld('Maksimal orang', numIn('maxPax', v.maxPax, 'min="1" max="50"'))}
-    ${fld('Harga darat private per orang (Rp)', numIn('price', v.price, 'min="0" step="50000"'), `0 = pakai harga darat paket (${S.rupiah(p.landPrice)}). Tiket pesawat ${S.rupiah(p.ticketPrice)} ditambahkan otomatis.`)}
-    ${fld('Harga coret per orang (Rp)', numIn('strike', v.strike, 'min="0" step="50000"'), 'Opsional, harga darat sebelum promo. Harus lebih tinggi dari harga private.')}
-    ${fld('Biaya rombongan private (Rp)', numIn('surcharge', v.surcharge, 'min="0" step="50000"'), 'Sekali per rombongan, misalnya kendaraan dan pemandu khusus.')}
     ${fld('Pesan paling lambat (hari sebelum berangkat)', numIn('leadDays', v.leadDays, 'min="0" max="365"'))}
     ${fld('Rombongan private sekaligus', numIn('groups', v.groups, 'min="0" max="20"'), '0 = tanpa batas. Hanya permintaan yang sudah Anda setujui yang memakai tanggal.')}
     <div class="field full"><span>Tanggal tutup</span><small class="muted">Tanggal yang tidak bisa dipesan private, misalnya libur tim atau musim ramai.</small><div id="bo">${rows()}</div><button type="button" class="btn btn-line btn-sm" id="boadd" style="justify-self:start;margin-top:8px">Tambah tanggal tutup</button></div>`);
@@ -973,11 +1039,27 @@ function editPrivate(pane, id, redraw) {
       $$('[data-bo]', f).forEach((el) => { const [i, k] = el.dataset.bo.split('|'); v.blackout[Number(i)][k] = el.value; });
       v.blackout = v.blackout.filter((b) => b.from);
       if (v.maxPax < v.minPax) return toast('Maksimal orang tidak boleh kurang dari minimal.'), false;
-      if (v.strike && v.strike <= (v.price || p.landPrice)) return toast('Harga coret harus lebih tinggi dari harga private.'), false;
+      if (v.strike && v.strike <= (v.price || p.landPrice)) return toast('Harga coret darat harus lebih tinggi dari harga darat private.'), false;
       p.private = v;
       return S.savePackage(p);
     },
     after: (f) => {
+      // live sum, so the owner sees exactly what the customer will pay
+      const sum = () => {
+        const unit = nOr(f.elements.price.value, 0) || Number(p.landPrice) || 0; const ticket = Number(p.ticketPrice) || 0;
+        const strike = nOr(f.elements.strike.value, 0); const sur = nOr(f.elements.surcharge.value, 0);
+        const pax = Math.max(1, nOr(f.elements.minPax.value, 2));
+        const per = unit + ticket;
+        const bad = strike && strike <= unit;
+        $('#pvsum', f).innerHTML = `<div class="pv-sum-h">Yang dibayar customer</div>
+          <div class="pv-line"><span>Harga darat${nOr(f.elements.price.value, 0) ? ' private' : ' paket'}</span><b>${S.rupiah(unit)}</b></div>
+          <div class="pv-line"><span>Tiket pesawat</span><b>+ ${S.rupiah(ticket)}</b></div>
+          <div class="pv-line pv-tot"><span>Harga per orang di situs</span><b>${strike && !bad ? `<s>${S.rupiah(strike + ticket)}</s> ` : ''}${S.rupiah(per)}</b></div>
+          ${bad ? '<p class="pv-warn">Harga coret darat harus lebih tinggi dari harga darat private. Kalau tidak, form ini tidak bisa disimpan.</p>' : ''}
+          <div class="pv-line pv-ex"><span>Contoh rombongan ${pax} orang: ${pax} × ${S.rupiah(per)}${sur ? ` + biaya rombongan ${S.rupiah(sur)}` : ''}</span><b>${S.rupiah(per * pax + sur)}</b></div>`;
+      };
+      ['price', 'strike', 'surcharge', 'minPax'].forEach((k) => f.elements[k].addEventListener('input', sum));
+      sum();
       const grab = () => $$('[data-bo]', f).forEach((el) => { const [i, k] = el.dataset.bo.split('|'); v.blackout[Number(i)][k] = el.value; });
       const bind = () => $$('[data-borm]', f).forEach((b) => (b.onclick = () => { grab(); v.blackout.splice(Number(b.dataset.borm), 1); $('#bo', f).innerHTML = rows(); bind(); }));
       $('#boadd', f).onclick = () => { grab(); const d = S.addDays(S.today(), 30); v.blackout.push({ from: d, to: d }); $('#bo', f).innerHTML = rows(); bind(); };
@@ -999,11 +1081,15 @@ function listBookings(pane) {
   const s = S.load();
   if (!s.bookings.length) { pane.innerHTML = '<div class="empty">Belum ada pesanan. Coba pesan satu trip dari halaman jadwal.</div>'; return; }
   const list = s.bookings.filter((b) => !bookingFilter || b.status === bookingFilter);
-  pane.innerHTML = `<div class="filters" style="margin-bottom:14px"><label class="field"><span>Status</span><select class="input" id="bf"><option value="">Semua (${s.bookings.length})</option>${Object.entries(S.STATUS).map(([k, v]) => `<option value="${k}" ${k === bookingFilter ? 'selected' : ''}>${v} (${s.bookings.filter((b) => b.status === k).length})</option>`).join('')}</select></label>
-    <p class="muted" style="margin:0;font-size:13px;flex:2">Pembayaran Midtrans mengubah status ke "Lunas" otomatis. Pembayaran di luar Midtrans: ubah status ke "Lunas" setelah dana masuk. Pesanan yang lewat batas bayar otomatis jadi "Kedaluwarsa" dan kursinya dilepas.</p></div>
+  const n = (k) => s.bookings.filter((b) => b.status === k).length;
+  const stat = (k, label) => `<button type="button" class="os-stat" data-bf="${k}" data-s="${k}" aria-pressed="${bookingFilter === k}"><small><i></i>${label}</small><strong>${k ? n(k) : s.bookings.length}</strong></button>`;
+  const kind = (b) => (b.kind === 'open' ? 'Open trip' : b.quote?.custom ? 'Custom trip' : 'Private trip');
+  pane.innerHTML = `<div class="os-stats">${stat('permintaan', 'Menunggu persetujuan')}${stat('menunggu_pembayaran', 'Menunggu pembayaran')}${stat('lunas', 'Lunas')}${stat('', 'Semua pesanan')}</div>
+    <div class="os-chips" role="group" aria-label="Saring menurut status"><button type="button" class="os-chip" data-bf="" aria-pressed="${!bookingFilter}">Semua <span>${s.bookings.length}</span></button>${Object.entries(S.STATUS).map(([k, v]) => `<button type="button" class="os-chip" data-bf="${k}" aria-pressed="${k === bookingFilter}">${v} <span>${n(k)}</span></button>`).join('')}</div>
+    <p class="mt-help os-chips-help">Pembayaran Midtrans mengubah status ke "Lunas" otomatis. Pembayaran di luar Midtrans: ubah status ke "Lunas" setelah dana masuk. Pesanan yang lewat batas bayar otomatis jadi "Kedaluwarsa" dan kursinya dilepas.</p>
     <div class="rows">${list.map((b) => `<div class="bk">
-    <div class="bk-top"><strong>${esc(b.id)} · ${esc(b.name)}${b.lang === 'en' ? ' · EN' : ''}</strong><select class="input" data-st="${esc(b.id)}" style="width:auto;padding:6px 10px">${Object.entries(S.STATUS).map(([k, v]) => `<option value="${k}" ${k === b.status ? 'selected' : ''}>${v}</option>`).join('')}</select></div>
-    <div>${b.kind === 'open' ? `${esc(b.title)}, berangkat ${S.tanggal(b.date)}, ${b.qty} tiket` : `${b.quote?.custom ? `Custom trip ${esc(b.quote.country || '')}` : b.quote?.private ? `Private trip paket ${esc(S.getPkg(b.packageId)?.title || b.title || '')}` : `Private trip: ${esc((b.destIds || []).map((x) => S.getDest(x)?.name || x).join(', '))}`}, ${b.pax} orang${b.quote?.days ? ', ' + b.quote.days + ' hari' : ''}${b.date ? (b.quote?.days ? `, ${S.tanggal(b.date)} sampai ${S.tanggal(S.addDays(b.date, b.quote.days - 1))}` : ', mulai ' + S.tanggal(b.date)) : ''}`}</div>
+    <div class="bk-top"><div class="bk-who"><code class="mt-mono">${esc(b.id)}</code><strong>${esc(b.name)}</strong><span class="bk-kind">${kind(b)}</span>${b.lang === 'en' ? '<span class="bk-kind">EN</span>' : ''}</div><select class="input bk-st" data-st="${esc(b.id)}" data-s="${esc(b.status)}" aria-label="Status pesanan ${esc(b.id)}">${Object.entries(S.STATUS).map(([k, v]) => `<option value="${k}" ${k === b.status ? 'selected' : ''}>${v}</option>`).join('')}</select></div>
+    <div class="bk-main">${b.kind === 'open' ? `${esc(b.title)}, berangkat ${S.tanggal(b.date)}, ${b.qty} tiket` : `${b.quote?.custom ? `Custom trip ${esc(b.quote.country || '')}` : b.quote?.private ? `Private trip paket ${esc(S.getPkg(b.packageId)?.title || b.title || '')}` : `Private trip: ${esc((b.destIds || []).map((x) => S.getDest(x)?.name || x).join(', '))}`}, ${b.pax} orang${b.quote?.days ? ', ' + b.quote.days + ' hari' : ''}${b.date ? (b.quote?.days ? `, ${S.tanggal(b.date)} sampai ${S.tanggal(S.addDays(b.date, b.quote.days - 1))}` : ', mulai ' + S.tanggal(b.date)) : ''}`}</div>
     ${b.quote?.private ? `<div class="muted">Darat ${S.rupiah(b.quote.landUnit)} x ${b.pax}${b.quote.surcharge ? ` · biaya rombongan private ${S.rupiah(b.quote.surcharge)}` : ''}${b.status === 'permintaan' ? ' · cek kesiapan tim di tanggal itu sebelum menyetujui' : ''}</div>` : ''}
     ${b.quote?.itinerary ? `<details${b.status === 'permintaan' ? ' open' : ''}><summary>Rencana per hari</summary><ol class="ct-itin" style="margin-top:8px">${b.quote.itinerary.map((d, i) => `<li><strong>Hari ${i + 1} · ${esc(d.city)}${d.region ? ` <span class="muted">(${esc(d.region)})</span>` : ''}${d.travelDay ? ' · hari perjalanan' : ''}</strong>${d.leg ? `<small>Dari ${esc(d.leg.from)}${d.leg.mode ? ', ' + esc(d.leg.mode) : ''}, sekitar ${hrs(d.leg.hours)} jam</small><br>` : ''}${d.spots.length ? esc(d.spots.map((x) => `${x.name} (${hrs(x.hours)} jam)`).join(', ')) : '<span class="muted">Hari bebas</span>'}</li>`).join('')}</ol></details>` : ''}
     ${b.ownerNote && b.status === 'dibatalkan' ? `<div class="muted">Ditolak: ${esc(b.ownerNote)}</div>` : ''}
@@ -1011,9 +1097,9 @@ function listBookings(pane) {
     ${payInfo(b)}
     ${b.kind === 'private' && (b.status === 'permintaan' || b.status === 'menunggu_pembayaran') && !b.paidAt ? `<form class="pp" data-pp="${esc(b.id)}"><label class="field"><span>Harga final total (Rp)</span><input class="input" name="total" type="number" min="10000" step="1000" value="${b.total}" required></label><button class="btn btn-sun btn-sm">${b.status === 'permintaan' ? 'Setujui dan kirim tagihan' : 'Ubah tagihan'}</button>${b.status === 'permintaan' ? `<button type="button" class="btn btn-line btn-sm" data-rj="${esc(b.id)}">Tolak</button>` : ''}<small class="muted">${b.status === 'permintaan' ? 'Cek rute dan harga dengan customer dulu. Setelah disetujui, customer bisa membayar lewat Midtrans di halaman pesanannya.' : 'Batas bayar dihitung ulang dari sekarang.'}</small></form>` : ''}
     ${b.note ? `<div class="muted">Catatan: ${esc(b.note)}</div>` : ''}
-    <details><summary>Data peserta (${b.participants.length} dari ${b.kind === 'open' ? b.qty : b.pax})</summary>${b.participants.length ? `<div style="overflow-x:auto"><table class="owner-table"><thead><tr><th>Nama</th><th>Paspor</th><th>Berlaku s/d</th><th>Lahir</th></tr></thead><tbody>${b.participants.map((x) => `<tr><td>${esc(x.name)}</td><td>${esc(x.passport)}</td><td>${S.tanggal(x.passportExpiry)}</td><td>${S.tanggal(x.birthDate)}</td></tr>`).join('')}</tbody></table></div>` : '<p class="muted">Customer belum mengisi.</p>'}</details>
+    <details class="bk-more"><summary>Data peserta (${b.participants.length} dari ${b.kind === 'open' ? b.qty : b.pax})</summary>${b.participants.length ? `<div class="mt-scroll"><table class="owner-table"><thead><tr><th>Nama</th><th>Paspor</th><th>Berlaku s/d</th><th>Lahir</th></tr></thead><tbody>${b.participants.map((x) => `<tr><td>${esc(x.name)}</td><td>${esc(x.passport)}</td><td>${S.tanggal(x.passportExpiry)}</td><td>${S.tanggal(x.birthDate)}</td></tr>`).join('')}</tbody></table></div>` : '<p class="muted">Customer belum mengisi.</p>'}</details>
     </div>`).join('') || '<div class="empty">Tidak ada pesanan dengan status ini.</div>'}</div>`;
-  $('#bf', pane).onchange = (e) => { bookingFilter = e.target.value; listBookings(pane); };
+  $$('[data-bf]', pane).forEach((b) => (b.onclick = () => { bookingFilter = bookingFilter === b.dataset.bf && b.classList.contains('os-stat') ? '' : b.dataset.bf; listBookings(pane); }));
   $$('[data-pp]', pane).forEach((f) => (f.onsubmit = async (e) => {
     e.preventDefault();
     const total = Number(f.total.value);
@@ -1045,11 +1131,13 @@ function listBookings(pane) {
 // ---------- waiting list ----------
 function listWaitlist(pane, redraw) {
   const s = S.load();
-  if (!s.waitlist.length) { pane.innerHTML = '<div class="empty">Belum ada yang masuk daftar tunggu. Tombolnya muncul di halaman paket kalau ada tanggal yang penuh.</div>'; return; }
-  pane.innerHTML = head('Hubungi lewat WhatsApp kalau ada kursi kosong, lalu tandai sudah dihubungi.') + `<div class="rows">${s.waitlist.map((w) => `<div class="bk">
-    <div class="bk-top"><strong>${esc(w.name)} · ${w.qty} orang${w.lang === 'en' ? ' · EN' : ''}</strong><select class="input" data-ws="${w.id}" style="width:auto;padding:6px 10px"><option value="baru" ${w.status === 'baru' ? 'selected' : ''}>Baru</option><option value="dihubungi" ${w.status === 'dihubungi' ? 'selected' : ''}>Sudah dihubungi</option></select></div>
-    <div>${esc(w.title)}, berangkat ${S.tanggal(w.date)}</div>
-    <div class="muted"><a href="${waLink(w.wa)}" target="_blank" rel="noopener">WA ${esc(w.wa)}</a> · daftar ${S.tanggal(w.createdAt)} · <button type="button" class="btn btn-line btn-sm" data-wd="${w.id}">Hapus</button></div></div>`).join('')}</div>`;
+  pane.innerHTML = head('Hubungi lewat WhatsApp kalau ada kursi kosong, lalu tandai sudah dihubungi.') +
+    mt.table([{ t: 'Nama' }, { t: 'Trip' }, { t: 'WhatsApp' }, { t: 'Didaftarkan' }, { t: 'Status' }, { t: 'Aksi', r: 1 }],
+      s.waitlist.map((w) => `<tr>${mt.name(w.name, `${w.qty} orang${w.lang === 'en' ? ' · EN' : ''}`)}${mt.name(w.title, `berangkat ${S.tanggal(w.date)}`)}
+        <td><a href="${waLink(w.wa)}" target="_blank" rel="noopener">${esc(w.wa)}</a></td>${mt.text(S.tanggal(w.createdAt))}
+        <td><select class="input mt-select" data-ws="${w.id}" aria-label="Status ${esc(w.name)}"><option value="baru" ${w.status === 'baru' ? 'selected' : ''}>Baru</option><option value="dihubungi" ${w.status === 'dihubungi' ? 'selected' : ''}>Sudah dihubungi</option></select></td>
+        ${mt.acts(mt.btn(`data-wd="${w.id}"`, 'Hapus', BIN, ' is-del'))}</tr>`),
+      'Belum ada yang masuk daftar tunggu. Tombolnya muncul di halaman paket kalau ada tanggal yang penuh.');
   $$('[data-ws]', pane).forEach((sel) => (sel.onchange = async () => { if (await send(() => S.setWaitStatus(sel.dataset.ws, sel.value))) { toast('Status diubah.'); redraw(); } }));
   $$('[data-wd]', pane).forEach((b) => (b.onclick = async () => { if (await ask('Hapus dari daftar tunggu?', 'Hapus')) { if (await send(() => S.deleteWait(b.dataset.wd))) redraw(); } }));
 }
@@ -1057,20 +1145,23 @@ function listWaitlist(pane, redraw) {
 // ---------- activity log ----------
 function listAudit(pane) {
   const rows = S.load().audit || [];
-  pane.innerHTML = head('150 aktivitas terakhir: login (termasuk yang gagal) dan setiap perubahan yang dibuat dari panel ini. Waktu server.')
-    + (rows.length ? `<div style="overflow-x:auto"><table class="owner-table"><thead><tr><th>Waktu</th><th>Siapa</th><th>IP</th><th>Aksi</th><th>Detail</th></tr></thead><tbody>${rows.map((r) => `<tr><td>${esc(r.at)}</td><td>${esc(r.actor)}</td><td>${esc(r.ip)}</td><td>${esc(r.action === 'owner_write' ? r.target : r.action + (r.target ? ' ' + r.target : ''))}</td><td style="white-space:normal">${esc(r.detail || '')}</td></tr>`).join('')}</tbody></table></div>` : '<div class="empty">Belum ada aktivitas tercatat.</div>');
+  pane.innerHTML = head('150 aktivitas terakhir: login (termasuk yang gagal) dan setiap perubahan yang dibuat dari panel ini. Waktu server.') +
+    mt.table([{ t: 'Waktu' }, { t: 'Siapa' }, { t: 'IP' }, { t: 'Aksi' }, { t: 'Detail' }],
+      rows.map((r) => `<tr><td class="mt-nowrap">${esc(r.at)}</td>${mt.text(r.actor)}${mt.mono(r.ip)}${mt.text(r.action === 'owner_write' ? r.target : r.action + (r.target ? ' ' + r.target : ''))}<td class="mt-wrap">${esc(r.detail || '')}</td></tr>`),
+      'Belum ada aktivitas tercatat.');
 }
 
 // ---------- FAQ ----------
 const FAQ_CATS = { open: 'Pesan open trip', private: 'Pesan custom trip', price: 'Harga dan tiket pesawat', payment: 'Pembayaran dan pembatalan', after: 'Setelah memesan' };
 function listFaqs(pane, redraw) {
   const s = S.load();
-  pane.innerHTML = head('Pertanyaan yang tampil di halaman FAQ dan di beranda (5 teratas). Urutan di sini = urutan tampil. Jawaban boleh beberapa baris, misalnya langkah 1., 2., 3.', '<button class="btn btn-sun" id="addfq">Tambah FAQ</button>')
-    + `<div class="rows">${s.faqs.map((f, i) => `<div class="bk">
-    <div class="bk-top"><strong>${esc(f.question)}</strong><span class="badge">${FAQ_CATS[f.category]}</span></div>
-    <div class="muted" style="white-space:pre-line">${esc(f.answer.length > 160 ? f.answer.slice(0, 160) + '…' : f.answer)}</div>
-    <div class="muted">${f.questionEn && f.answerEn ? 'Bahasa Inggris: ada' : 'Bahasa Inggris: kosong, halaman EN memakai teks Indonesia'}</div>
-    <div class="acts" style="display:flex;gap:6px;flex-wrap:wrap"><button class="btn btn-line btn-sm" data-fu="${f.id}" ${i === 0 ? 'disabled' : ''} aria-label="Naikkan">↑</button><button class="btn btn-line btn-sm" data-fd="${f.id}" ${i === s.faqs.length - 1 ? 'disabled' : ''} aria-label="Turunkan">↓</button><button class="btn btn-line btn-sm" data-fe="${f.id}">Ubah</button><button class="btn btn-line btn-sm" data-fx="${f.id}">Hapus</button></div></div>`).join('') || '<div class="empty">Belum ada FAQ.</div>'}</div>`;
+  pane.innerHTML = head('Tampil di halaman FAQ dan di beranda (5 teratas). Urutan di sini sama dengan urutan tampil. Jawaban boleh beberapa baris.', '<button class="btn btn-sun" id="addfq">Tambah FAQ</button>') +
+    mt.table([{ t: 'Pertanyaan' }, { t: 'Kategori' }, { t: 'Inggris' }, { t: 'Urutan' }, { t: 'Aksi', r: 1 }],
+      s.faqs.map((f, i) => `<tr><td class="mt-wrap"><div class="mt-name"><strong>${esc(f.question)}</strong><small>${esc(f.answer.length > 110 ? f.answer.slice(0, 110) + '…' : f.answer)}</small></div></td>
+        ${mt.text(FAQ_CATS[f.category])}${mt.pill(!!(f.questionEn && f.answerEn), 'Ada', 'Kosong')}
+        <td><div class="mt-order"><button type="button" class="mt-ord" data-fu="${f.id}" ${i === 0 ? 'disabled' : ''} aria-label="Naikkan">↑</button><button type="button" class="mt-ord" data-fd="${f.id}" ${i === s.faqs.length - 1 ? 'disabled' : ''} aria-label="Turunkan">↓</button></div></td>
+        ${mt.acts(mt.btn(`data-fe="${f.id}"`, 'Ubah'), mt.btn(`data-fx="${f.id}"`, 'Hapus', BIN, ' is-del'))}</tr>`),
+      'Belum ada FAQ.', 'Kalau teks Inggris kosong, halaman /en memakai teks Indonesia.');
   $('#addfq').onclick = () => editFaq(pane, null, redraw);
   $$('[data-fe]', pane).forEach((b) => (b.onclick = () => editFaq(pane, s.faqs.find((x) => x.id === Number(b.dataset.fe)), redraw)));
   $$('[data-fu]', pane).forEach((b) => (b.onclick = async () => { if (await send(() => S.moveFaq(Number(b.dataset.fu), -1))) redraw(); }));
@@ -1102,10 +1193,11 @@ function editFaq(pane, orig, redraw) {
 function listPromos(pane, redraw) {
   const s = S.load();
   const desc = (p) => (p.kind === 'percent' ? `${p.value}%` : S.rupiah(p.value));
-  pane.innerHTML = head('Kode promo dipotong dari total pesanan open trip.', '<button class="btn btn-sun" id="addpr">Tambah kode</button>') + `<div class="rows">${s.promos.map((p) => `<div class="bk">
-    <div class="bk-top"><strong>${esc(p.code)} · potong ${desc(p)}</strong>${p.active ? '<span class="badge badge-sea">Aktif</span>' : '<span class="badge">Nonaktif</span>'}</div>
-    <div class="muted">Dipakai ${p.used}${p.quota ? ` dari ${p.quota}` : ' kali, tanpa batas'} · ${p.validUntil ? 'berlaku sampai ' + S.tanggal(p.validUntil) : 'tanpa batas tanggal'}</div>
-    <div class="acts" style="display:flex;gap:6px"><button class="btn btn-line btn-sm" data-pe="${esc(p.code)}">Ubah</button><button class="btn btn-line btn-sm" data-pd="${esc(p.code)}">Hapus</button></div></div>`).join('') || '<div class="empty">Belum ada kode promo.</div>'}</div>`;
+  pane.innerHTML = head('Kode promo dipotong dari total pesanan open trip.', '<button class="btn btn-sun" id="addpr">Tambah kode</button>') +
+    mt.table([{ t: 'Kode' }, { t: 'Potongan', r: 1 }, { t: 'Dipakai', r: 1 }, { t: 'Berlaku sampai' }, { t: 'Status' }, { t: 'Aksi', r: 1 }],
+      s.promos.map((p) => `<tr><td><code class="mt-mono mt-code">${esc(p.code)}</code></td>${mt.num(desc(p))}${mt.num(p.quota ? `${p.used} dari ${p.quota}` : `${p.used} kali`)}
+        ${mt.text(p.validUntil ? S.tanggal(p.validUntil) : 'Tanpa batas')}${mt.pill(p.active)}${mt.acts(mt.btn(`data-pe="${esc(p.code)}"`, 'Ubah'), mt.btn(`data-pd="${esc(p.code)}"`, 'Hapus', BIN, ' is-del'))}</tr>`),
+      'Belum ada kode promo.', 'Kuota kosong berarti tanpa batas pemakaian.');
   $('#addpr').onclick = () => editPromo(pane, null, redraw);
   $$('[data-pe]', pane).forEach((b) => (b.onclick = () => editPromo(pane, s.promos.find((x) => x.code === b.dataset.pe), redraw)));
   $$('[data-pd]', pane).forEach((b) => (b.onclick = async () => { if (await ask(`Hapus kode ${b.dataset.pd}? Pesanan yang sudah memakai tetap tersimpan.`, 'Hapus kode')) { if (await send(() => S.deletePromo(b.dataset.pd))) redraw(); } }));
@@ -1138,10 +1230,10 @@ function listReviews(pane, redraw) {
   const s = S.load();
   if (!s.reviews.length) { pane.innerHTML = '<div class="empty">Belum ada ulasan. Customer bisa menulis ulasan dari halaman pesanan setelah trip selesai dan lunas.</div>'; return; }
   pane.innerHTML = head('Ulasan baru tampil di halaman paket setelah Anda setujui.') + `<div class="rows">${s.reviews.map((r) => `<div class="bk">
-    <div class="bk-top"><strong>${esc(r.name)} · ${'★'.repeat(r.rating)}</strong>${r.approved ? '<span class="badge badge-sea">Tampil</span>' : '<span class="badge">Menunggu persetujuan</span>'}</div>
+    <div class="bk-top"><div class="bk-who"><strong>${esc(r.name)}</strong><span class="bk-stars" aria-label="${r.rating} dari 5">${'★'.repeat(r.rating)}<i>${'★'.repeat(5 - r.rating)}</i></span></div><span class="mt-pill${r.approved ? '' : ' is-warn'}">${r.approved ? 'Tampil' : 'Menunggu persetujuan'}</span></div>
     <div class="muted">${esc(S.getPkg(r.packageId)?.title || r.packageId)} · pesanan ${esc(r.bookingId)} · ${S.tanggal(r.createdAt)}</div>
-    <div>${esc(r.body)}</div>
-    <div style="display:flex;gap:6px;margin-top:6px"><button class="btn btn-line btn-sm" data-ra="${r.id}" data-v="${r.approved ? 0 : 1}">${r.approved ? 'Sembunyikan' : 'Setujui dan tampilkan'}</button><button class="btn btn-line btn-sm" data-rd="${r.id}">Hapus</button></div></div>`).join('')}</div>`;
+    <div class="bk-body">${esc(r.body)}</div>
+    <div class="bk-acts"><button class="btn btn-line btn-sm" data-ra="${r.id}" data-v="${r.approved ? 0 : 1}">${r.approved ? 'Sembunyikan' : 'Setujui dan tampilkan'}</button><button class="btn btn-line btn-sm" data-rd="${r.id}">Hapus</button></div></div>`).join('')}</div>`;
   $$('[data-ra]', pane).forEach((b) => (b.onclick = async () => { if (await send(() => S.setReviewApproved(b.dataset.ra, b.dataset.v === '1'))) { toast('Ulasan diperbarui.'); redraw(); } }));
   $$('[data-rd]', pane).forEach((b) => (b.onclick = async () => { if (await ask('Hapus ulasan ini?', 'Hapus ulasan')) { if (await send(() => S.deleteReview(b.dataset.rd))) redraw(); } }));
 }
@@ -1154,11 +1246,11 @@ function listFlights(pane) {
   const rows = flightRows(s).filter(({ f }) => f.date >= S.addDays(S.today(), -1));
   pane.innerHTML = (a.key ? '' : '<div class="owner-warn">API key AirLabs belum diatur. Isi <code>AIRLABS_KEY</code> di file <code>.env</code> server, lalu simpan ulang paketnya.</div>')
     + head(`Kuota AirLabs hari ini: ${a.used} dari ${a.limit} request. Cek status otomatis berhenti di ${a.statusLimit}, sisanya untuk mengambil jadwal. Status dicek mulai 9 jam sebelum berangkat. Jam dalam waktu setempat bandara.`)
-    + (rows.length ? `<div style="overflow-x:auto"><table class="owner-table"><thead><tr><th>Tanggal</th><th>Paket</th><th>Arah</th><th>Penerbangan</th><th>Jadwal</th><th>Status</th><th>Dicek</th><th>Catatan</th></tr></thead><tbody>${rows.map(({ p, leg, f }) => `<tr>
-      <td>${S.tanggal(f.date)}</td><td>${esc(p.title)}</td><td>${leg === 'go' ? 'Pergi' : 'Pulang'}</td><td>${esc(f.no)}</td><td>${esc(flightTime(f)) || '-'}</td>
-      <td>${f.delay > 0 || f.status === 'cancelled' ? `<span class="badge" style="background:#f6e3df;color:var(--coral)">${esc(flightStatus(f))}</span>` : esc(flightStatus(f)) || '-'}</td>
-      <td>${f.checkedAt ? `${S.tanggal(f.checkedAt)} ${f.checkedAt.slice(11, 16)}` : '-'}</td><td style="white-space:normal">${esc(f.note)}</td></tr>`).join('')}</tbody></table></div>`
-      : '<div class="empty">Belum ada nomor penerbangan. Isi di form paket, bagian jadwal keberangkatan.</div>');
+    + mt.table([{ t: 'Tanggal' }, { t: 'Paket' }, { t: 'Penerbangan' }, { t: 'Jadwal' }, { t: 'Status' }, { t: 'Dicek' }, { t: 'Catatan' }],
+      rows.map(({ p, leg, f }) => `<tr><td class="mt-nowrap">${S.tanggal(f.date)}</td>${mt.name(p.title, leg === 'go' ? 'Pergi' : 'Pulang')}${mt.mono(f.no)}${mt.text(flightTime(f))}
+        <td>${f.delay > 0 || f.status === 'cancelled' ? `<span class="mt-pill is-bad">${esc(flightStatus(f))}</span>` : flightStatus(f) ? `<span class="mt-pill is-off">${esc(flightStatus(f))}</span>` : '<span class="mt-dash">-</span>'}</td>
+        ${mt.text(f.checkedAt ? `${S.tanggal(f.checkedAt)} ${f.checkedAt.slice(11, 16)}` : '')}<td class="mt-wrap">${esc(f.note)}</td></tr>`),
+      'Belum ada nomor penerbangan. Isi di form paket, bagian jadwal keberangkatan.');
 }
 
 function settings(pane, redraw) {
