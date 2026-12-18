@@ -7,9 +7,10 @@ import { CITIES, cityLabel, findCity } from './places.js';
 const $ = (sel, el = document) => el.querySelector(sel);
 const $$ = (sel, el = document) => [...el.querySelectorAll(sel)];
 const DIR_LONG = { out: 'Dari Indonesia ke luar negeri', in: 'Dari luar negeri ke Indonesia' };
-const LABEL = { pesanan: 'Pesanan', tunggu: 'Daftar tunggu', pesawat: 'Penerbangan', ulasan: 'Ulasan', paket: 'Paket', destinasi: 'Destinasi', custom: 'Master custom trip', private: 'Private trip', promo: 'Promo', faq: 'FAQ', pengaturan: 'Pengaturan', log: 'Aktivitas' };
-const GROUPS = [['Operasional', ['pesanan', 'tunggu', 'pesawat', 'ulasan']], ['Katalog', ['paket', 'private', 'destinasi', 'custom', 'promo', 'faq']], ['Sistem', ['pengaturan', 'log']]];
+const LABEL = { dashboard: 'Dashboard', pesanan: 'Pesanan', tunggu: 'Daftar tunggu', pesawat: 'Penerbangan', ulasan: 'Ulasan', paket: 'Paket', destinasi: 'Destinasi', custom: 'Master custom trip', private: 'Private trip', promo: 'Promo', faq: 'FAQ', pengaturan: 'Pengaturan', log: 'Aktivitas' };
+const GROUPS = [['Operasional', ['dashboard', 'pesanan', 'tunggu', 'pesawat', 'ulasan']], ['Katalog', ['paket', 'private', 'destinasi', 'custom', 'promo', 'faq']], ['Sistem', ['pengaturan', 'log']]];
 const ICON = {
+  dashboard: '<rect x="3.5" y="5" width="17" height="15.5" rx="2.5"/><path d="M3.5 10h17M8 3v4M16 3v4"/><path d="M8 14h2M14 14h2M8 17h2"/>',
   pesanan: '<path d="M6 3h12v18l-3-2-3 2-3-2-3 2zM9 8h6M9 12h6"/>',
   tunggu: '<circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/>',
   pesawat: '<path d="M2.5 15.5l19-6-1.8-2.7-6.7 2-5.5-4.6H5.6l2.9 5.6-3.8 1.1-1.9-1.9H1.5z"/>',
@@ -25,6 +26,7 @@ const ICON = {
 };
 const ico = (k) => `<svg class="os-ic" viewBox="0 0 24 24" aria-hidden="true">${ICON[k] || ''}</svg>`;
 const DESC = {
+  pesanan: 'Semua pesanan open trip, private trip, dan custom trip.',
   tunggu: 'Customer yang menunggu kursi kosong di tanggal yang sudah penuh.',
   pesawat: 'Jadwal dan status penerbangan rombongan, diambil dari AirLabs.',
   ulasan: 'Ulasan customer setelah trip selesai. Tampil setelah Anda setujui.',
@@ -39,7 +41,7 @@ const DESC = {
 };
 const greet = () => { const h = new Date().getHours(); return h < 11 ? 'Selamat pagi' : h < 15 ? 'Selamat siang' : h < 18 ? 'Selamat sore' : 'Selamat malam'; };
 const DIR_SHORT = { out: 'Ke luar negeri', in: 'Ke Indonesia' };
-const VIEW = () => ({ paket: listPackages, destinasi: listDests, custom: listCustom, private: listPrivate, pesanan: listBookings, tunggu: listWaitlist, promo: listPromos, faq: listFaqs, log: listAudit, ulasan: listReviews, pesawat: listFlights, pengaturan: settings });
+const VIEW = () => ({ dashboard, paket: listPackages, destinasi: listDests, custom: listCustom, private: listPrivate, pesanan: listBookings, tunggu: listWaitlist, promo: listPromos, faq: listFaqs, log: listAudit, ulasan: listReviews, pesawat: listFlights, pengaturan: settings });
 let bookingFilter = '';
 
 // runs a change on the server; on failure shows the server's message and returns false
@@ -141,7 +143,7 @@ function mountShell(main) {
     $('.os-pi', t.page).innerHTML = ico(t.key);
     $('.os-h', t.page).textContent = LABEL[t.key];
     const wait = counts().pesanan;
-    $('.os-sub', t.page).textContent = t.key === 'pesanan' ? `${greet()}. ${wait ? `Ada ${wait} pesanan yang menunggu tindakan Anda.` : 'Tidak ada pesanan yang menunggu tindakan.'}` : DESC[t.key] || '';
+    $('.os-sub', t.page).textContent = t.key === 'dashboard' ? `${greet()}. ${wait ? `Ada ${wait} pesanan yang menunggu tindakan Anda.` : 'Tidak ada pesanan yang menunggu tindakan.'}` : DESC[t.key] || '';
     VIEW()[t.key](t.body, () => { showList(t); window.scrollTo(0, 0); });
     paint(); paintNav();
   };
@@ -175,7 +177,7 @@ function mountShell(main) {
     if (t.dirty && !(await ask(`Tab "${t.title}" punya form yang belum disimpan. Tutup tanpa menyimpan?`, 'Tutup tab'))) return;
     const i = tabs.indexOf(t);
     tabs.splice(i, 1); t.view.remove();
-    if (!tabs.length) { active = null; return open('pesanan'); }
+    if (!tabs.length) { active = null; return open('dashboard'); }
     if (active === t) { active = null; activate(tabs[Math.min(i, tabs.length - 1)]); } else paint();
   };
 
@@ -193,8 +195,15 @@ function mountShell(main) {
   strip.onauxclick = (e) => { const t = tabFor(e); if (t && e.button === 1) { e.preventDefault(); close(t); } };
   strip.onkeydown = (e) => { const t = tabFor(e); if (t && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); activate(t); } };
   $('#logout', root).onclick = async (e) => { e.preventDefault(); if (await send(S.logout)) { applyBrand(); loginForm(main); } };
+  // a view can ask for another section, e.g. the dashboard's "Buka pesanan" with a status filter
+  root.addEventListener('os-open', (e) => {
+    if (e.detail.filter != null) bookingFilter = e.detail.filter;
+    open(e.detail.key);
+    const t = tabs.find((x) => x.key === e.detail.key);
+    if (t && !t.sub) { showList(t); window.scrollTo(0, 0); }
+  });
   window.addEventListener('beforeunload', (e) => { if (root.isConnected && tabs.some((t) => t.dirty)) { e.preventDefault(); e.returnValue = ''; } });
-  open('pesanan');
+  open('dashboard');
 }
 
 function loginForm(main) {
@@ -225,6 +234,112 @@ function loginForm(main) {
       $('#lferr', f).textContent = err.message; $('#lferr', f).hidden = false;
     }
   };
+}
+
+// ---------- dashboard: today, this week, and a calendar of what happens on each date ----------
+const HARI = ['Minggu', 'Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat', 'Sabtu'];
+const BULAN = ['Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni', 'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember'];
+const dObj = (iso) => new Date(iso + 'T00:00:00');
+const hariTgl = (iso, year = false) => { const d = dObj(iso); return `${HARI[d.getDay()]}, ${d.getDate()} ${BULAN[d.getMonth()]}${year ? ' ' + d.getFullYear() : ''}`; };
+// one colour per kind of thing, the same in the legend, the calendar and the day list
+const KIND = {
+  go: { t: 'Berangkat', d: 'Rombongan open trip berangkat' },
+  trip: { t: 'Sedang jalan', d: 'Rombongan masih dalam perjalanan' },
+  pv: { t: 'Private / custom', d: 'Rombongan private atau custom yang sudah Anda setujui' },
+  req: { t: 'Perlu disetujui', d: 'Permintaan yang belum Anda jawab' },
+  pay: { t: 'Batas bayar', d: 'Hari terakhir customer membayar' },
+  off: { t: 'Tutup', d: 'Tanggal yang Anda tutup untuk private trip' },
+};
+const dashView = { month: '', sel: '' }; // kept while the panel is open
+function dashEvents(from, to) {
+  const s = S.load();
+  const map = new Map();
+  const add = (date, ev) => { if (date < from || date > to) return; if (!map.has(date)) map.set(date, []); map.get(date).push(ev); };
+  s.packages.forEach((p) => p.departures.forEach((d) => {
+    const days = Math.max(1, Number(p.days) || 1);
+    const booked = Number(d.booked) || 0;
+    add(d.date, { k: 'go', title: p.title, line: booked ? `${booked} dari ${d.seats} kursi terisi` : `Belum ada yang pesan · ${d.seats} kursi`, open: 'paket' });
+    if (booked) for (let i = 1; i < days; i++) add(S.addDays(d.date, i), { k: 'trip', title: p.title, line: `Hari ke-${i + 1} dari ${days} · ${booked} orang`, open: 'paket' });
+  }));
+  s.bookings.forEach((b) => {
+    if (b.kind === 'private' && b.date) {
+      const name = b.quote?.custom ? `Custom trip ${b.quote.country || ''}`.trim() : `Private trip ${S.getPkg(b.packageId)?.title || b.title || ''}`.trim();
+      const days = Math.max(1, Number(b.quote?.days) || 1);
+      if (b.status === 'permintaan') add(b.date, { k: 'req', title: name, line: `${b.name}, ${b.pax} orang, ${days} hari. Belum Anda setujui.`, open: 'pesanan', filter: 'permintaan' });
+      if (b.status === 'menunggu_pembayaran' || b.status === 'lunas') {
+        const paid = b.status === 'lunas' ? 'sudah lunas' : 'belum bayar';
+        add(b.date, { k: 'pv', title: name, line: `Berangkat · ${b.name}, ${b.pax} orang · ${paid}`, open: 'pesanan', filter: b.status });
+        for (let i = 1; i < days; i++) add(S.addDays(b.date, i), { k: 'pv', title: name, line: `Hari ke-${i + 1} dari ${days} · ${b.name}`, open: 'pesanan', filter: b.status, cont: true });
+      }
+    }
+    if (b.status === 'menunggu_pembayaran' && b.expiresAt) add(b.expiresAt.slice(0, 10), { k: 'pay', title: `${b.name} (${b.id})`, line: `${S.rupiah(b.total)}, paling lambat jam ${b.expiresAt.slice(11, 16)}`, open: 'pesanan', filter: 'menunggu_pembayaran' });
+  });
+  s.packages.forEach((p) => (p.private?.enabled ? p.private.blackout || [] : []).forEach((r) => {
+    for (let d = r.from; d && d <= (r.to || r.from); d = S.addDays(d, 1)) add(d, { k: 'off', title: p.title, line: 'Tidak bisa dipesan private', open: 'private' });
+  }));
+  const order = Object.keys(KIND);
+  map.forEach((list) => list.sort((a, b) => order.indexOf(a.k) - order.indexOf(b.k)));
+  return map;
+}
+const evItem = (e) => `<li class="dv-ev is-${e.k}"><span class="dv-bar" aria-hidden="true"></span><div class="dv-txt"><small>${KIND[e.k].t}</small><strong>${esc(e.title)}</strong><span>${esc(e.line)}</span></div>${e.open ? `<button type="button" class="btn btn-line btn-sm" data-go="${e.open}" data-f="${e.filter || ''}">Lihat</button>` : ''}</li>`;
+function dashboard(pane) {
+  const today = S.today();
+  if (!dashView.month) dashView.month = today.slice(0, 7);
+  if (!dashView.sel) dashView.sel = today;
+  const [y, m] = dashView.month.split('-').map(Number);
+  const first = `${dashView.month}-01`;
+  const lead = (dObj(first).getDay() + 6) % 7; // weeks start on Monday
+  const gridStart = S.addDays(first, -lead);
+  const gridEnd = S.addDays(gridStart, 41);
+  const weekEnd = S.addDays(today, 6);
+  const map = dashEvents(gridStart < today ? gridStart : today, gridEnd > weekEnd ? gridEnd : weekEnd);
+  const on = (d) => map.get(d) || [];
+  const s = S.load();
+  const todayList = on(today).filter((e) => !e.cont);
+  const week = [];
+  for (let i = 0; i < 7; i++) { const d = S.addDays(today, i); on(d).filter((e) => e.k === 'go' || (e.k === 'pv' && !e.cont) || e.k === 'pay' || e.k === 'req').forEach((e) => week.push({ d, e })); }
+  const nReq = s.bookings.filter((b) => b.status === 'permintaan').length;
+  const nPay = s.bookings.filter((b) => b.status === 'menunggu_pembayaran').length;
+  const nWait = s.waitlist.filter((w) => w.status === 'baru').length;
+  const cells = [];
+  for (let i = 0; i < 42; i++) {
+    const d = S.addDays(gridStart, i);
+    const list = on(d);
+    const kinds = [...new Set(list.map((e) => e.k))];
+    cells.push(`<button type="button" class="dc${d.slice(0, 7) !== dashView.month ? ' is-out' : ''}${d === today ? ' is-today' : ''}${d === dashView.sel ? ' is-sel' : ''}${d < today ? ' is-past' : ''}" data-d="${d}" aria-pressed="${d === dashView.sel}" aria-label="${hariTgl(d, true)}${list.length ? `, ${list.length} jadwal` : ', kosong'}">
+      <span class="dc-n">${dObj(d).getDate()}</span>
+      ${kinds.length ? `<span class="dc-dots" aria-hidden="true">${kinds.map((k) => `<i class="is-${k}"></i>`).join('')}</span><span class="dc-tags" aria-hidden="true">${kinds.slice(0, 2).map((k) => `<em class="is-${k}">${KIND[k].t}${list.filter((e) => e.k === k).length > 1 ? ` (${list.filter((e) => e.k === k).length})` : ''}</em>`).join('')}${kinds.length > 2 ? `<em class="dc-more">+${kinds.length - 2} lagi</em>` : ''}</span>` : ''}</button>`);
+  }
+  const sel = on(dashView.sel);
+  pane.innerHTML = `<div class="dv-top">
+      <section class="dv-card dv-today"><h2>Hari ini <span>${hariTgl(today)}</span></h2>${todayList.length ? `<ul class="dv-list">${todayList.map(evItem).join('')}</ul>` : '<p class="dv-none">Tidak ada jadwal hari ini.</p>'}</section>
+      <section class="dv-card"><h2>7 hari ke depan</h2>${week.length ? `<ul class="dv-week">${week.slice(0, 6).map(({ d, e }) => `<li class="is-${e.k}"><b>${dObj(d).getDate()} ${BULAN[dObj(d).getMonth()].slice(0, 3)}</b><span>${KIND[e.k].t}: ${esc(e.title)}</span></li>`).join('')}</ul>${week.length > 6 ? `<p class="dv-more">dan ${week.length - 6} jadwal lain di kalender</p>` : ''}` : '<p class="dv-none">Belum ada jadwal minggu ini.</p>'}</section>
+      <section class="dv-card dv-todo"><h2>Perlu Anda cek</h2>
+        <button type="button" class="dv-num${nReq ? ' is-req' : ''}" data-go="pesanan" data-f="permintaan"><strong>${nReq}</strong><span>permintaan private atau custom belum disetujui</span></button>
+        <button type="button" class="dv-num${nPay ? ' is-pay' : ''}" data-go="pesanan" data-f="menunggu_pembayaran"><strong>${nPay}</strong><span>pesanan belum dibayar</span></button>
+        <button type="button" class="dv-num" data-go="tunggu" data-f=""><strong>${nWait}</strong><span>orang di daftar tunggu</span></button></section>
+    </div>
+    <div class="dv-cal-wrap">
+      <section class="dv-card dv-cal" aria-label="Kalender jadwal">
+        <div class="dv-cal-head"><h2>${BULAN[m - 1]} ${y}</h2><div class="dv-nav"><button type="button" class="btn btn-line btn-sm" data-m="-1" aria-label="Bulan sebelumnya">‹</button><button type="button" class="btn btn-line btn-sm" data-m="0">Hari ini</button><button type="button" class="btn btn-line btn-sm" data-m="1" aria-label="Bulan berikutnya">›</button></div></div>
+        <div class="dv-dow" aria-hidden="true">${['Sen', 'Sel', 'Rab', 'Kam', 'Jum', 'Sab', 'Min'].map((x) => `<span>${x}</span>`).join('')}</div>
+        <div class="dv-grid">${cells.join('')}</div>
+        <ul class="dv-legend">${Object.entries(KIND).map(([k, v]) => `<li class="is-${k}"><i></i><span><b>${v.t}</b> ${v.d}</span></li>`).join('')}</ul>
+      </section>
+      <section class="dv-card dv-day" id="dvday" aria-live="polite"><h2>${hariTgl(dashView.sel, true)}</h2>${sel.length ? `<ul class="dv-list">${sel.map(evItem).join('')}</ul>` : '<p class="dv-none">Tidak ada jadwal di tanggal ini.</p>'}<p class="dv-hint">Ketuk tanggal di kalender untuk melihat jadwalnya.</p></section>
+    </div>`;
+  $$('[data-d]', pane).forEach((b) => (b.onclick = () => {
+    dashView.sel = b.dataset.d;
+    if (b.dataset.d.slice(0, 7) !== dashView.month) dashView.month = b.dataset.d.slice(0, 7);
+    dashboard(pane);
+    if (window.matchMedia && window.matchMedia('(max-width: 900px)').matches) $('#dvday', pane)?.scrollIntoView?.({ behavior: 'smooth', block: 'start' });
+  }));
+  $$('[data-m]', pane).forEach((b) => (b.onclick = () => {
+    const n = Number(b.dataset.m);
+    if (!n) { dashView.month = today.slice(0, 7); dashView.sel = today; } else { const d = new Date(y, m - 1 + n, 1); dashView.month = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`; }
+    dashboard(pane);
+  }));
+  $$('[data-go]', pane).forEach((b) => (b.onclick = () => pane.dispatchEvent(new CustomEvent('os-open', { bubbles: true, detail: { key: b.dataset.go, filter: b.dataset.go === 'pesanan' ? b.dataset.f : null } }))));
 }
 
 // ---------- packages ----------
