@@ -1,0 +1,69 @@
+# Jelajah Awan, CodeIgniter 4 + MySQL
+
+Versi server dari situs open trip. Tampilan (HTML, CSS, animasi intro) sama persis dengan `../site/`. Halaman publik dirender oleh CodeIgniter dengan URL asli (`/trip/jepang-musim-semi`) supaya bisa diindeks Google; data di MySQL.
+
+## Kebutuhan
+
+- PHP 8.2 atau lebih baru dengan ekstensi `intl`, `mbstring`, `mysqli`, `fileinfo`. (PHP bawaan XAMPP 8.0 terlalu lama untuk CI 4.7.)
+- MySQL 8 atau MariaDB 10.4+.
+- Composer.
+
+## Menjalankan
+
+```
+composer install
+cp env .env              # lalu isi bagian database.default.* dan app.baseURL
+php spark migrate
+php spark db:seed DemoSeeder                 # data contoh
+php spark owner:set owner@domain.com         # buat akun owner, password diminta (min. 10 karakter)
+php spark serve                              # http://localhost:8080
+```
+
+Panel owner ada di `/owner` dan wajib login. Versi bahasa Inggris situs ada di `/en`.
+
+Pasang cron untuk melepas kursi pesanan yang lewat batas bayar (contoh tiap 15 menit):
+
+```
+*/15 * * * * cd /path/ci4 && php spark bookings:expire
+*/15 * * * * cd /path/ci4 && php spark flights:status
+```
+
+Akses lewat tunnel (ngrok): jalankan ngrok ke port 8080 lalu isi `app.tunnelHosts = <host-ngrok>` di `.env` (boleh beberapa, pisah koma). Request ke host itu memakai `https://<host>/` sebagai base URL; localhost tidak berubah.
+
+Pembayaran open trip lewat Midtrans Snap: isi `MIDTRANS_SERVER_KEY`, `MIDTRANS_CLIENT_KEY`, dan `MIDTRANS_PRODUCTION = false` (sandbox) di `.env`, lalu `php spark migrate`. Izin server key: Snap Checkout = Write, Core API = Read. Masukkan IP publik server ke Settings → IP Whitelist di dashboard Midtrans; tanpa itu semua request dijawab 401. Setelah deploy, isi Notification URL di dashboard Midtrans dengan `https://<domain>/api/midtrans/notify`. PHP harus punya CA bundle (`curl.cainfo` dan `openssl.cafile` di php.ini); kalau belum, request HTTPS ke Midtrans dan AirLabs gagal dengan error "unable to get local issuer certificate". Detail: `docs/tasks/midtrans.md`.
+
+Jadwal dan status penerbangan rombongan diambil dari AirLabs. Isi `AIRLABS_KEY = ...` di `.env`. Batas harian bawaannya 30 request, dan cek status berhenti di 25 supaya sisanya tetap bisa dipakai untuk mengambil jadwal. Keduanya bisa diubah lewat `AIRLABS_DAILY_LIMIT` dan `AIRLABS_STATUS_LIMIT`. Owner cukup mengisi nomor penerbangan di jadwal keberangkatan. Jadwal diambil saat paket disimpan, dan `flights:status` mengecek status mulai 9 jam sebelum berangkat.
+
+Customer harus login untuk memesan, mengirim permintaan private trip, membayar, mengisi data peserta, dan menulis ulasan. Melihat trip, jadwal, destinasi, dan cek pesanan tidak perlu login. Halaman akun ada di `/masuk`, `/daftar`, `/lupa-password`, dan `/akun`. Link reset password dikirim lewat email, jadi isi bagian email di `.env`:
+
+```
+email.protocol   = smtp
+email.fromEmail  = noreply@domain.com
+email.fromName   = Jelajah Awan
+email.SMTPHost   = smtp.domain.com
+email.SMTPUser   = ...
+email.SMTPPass   = ...
+email.SMTPPort   = 587
+email.SMTPCrypto = tls
+```
+
+Selama bukan `production`, link reset juga ditulis ke `writable/logs` supaya bisa diuji tanpa SMTP.
+
+Link lama berbentuk `/#/trip/...` otomatis dialihkan ke URL baru.
+
+Untuk produksi: **isi `app.baseURL` dengan domain asli** (dipakai untuk `<base href>`, canonical, sitemap, dan og:image), arahkan document root web server ke folder `public/`, set `CI_ENVIRONMENT = production`, pakai HTTPS dan set `cookie.secure = true` (cookie sesi login hanya dikirim lewat HTTPS), dan pastikan `writable/` serta `public/uploads/` bisa ditulis oleh PHP.
+
+## Isi penting
+
+- `app/Libraries/Trips.php` semua baca/tulis data, aturan harga, pemesanan (kuota dikunci dengan `SELECT ... FOR UPDATE`).
+- `app/Controllers/Pages.php` halaman publik (beranda, `/trip`, `/trip/{id}`, `/destinasi`, `/private`, `/cek-pesanan`, `/pesanan/{kode}`, `/owner`), `sitemap.xml`, `robots.txt`, 404.
+- `app/Views/layout.php` kerangka halaman + meta SEO (title, description, canonical, Open Graph, JSON-LD `TouristTrip`). `app/Views/pages/` isi tiap halaman. `app/Helpers/trip_helper.php` format rupiah/tanggal/kartu, setara dengan versi JS.
+- `public/js/app.js` hanya bagian interaktif: intro (sekali per kunjungan), widget pesan, penyusun private trip, modal, toast, panel owner.
+- `app/Controllers/Api/Site.php` API publik: `GET api/data`, `POST api/bookings`, `GET api/bookings/{kode}`.
+- `app/Controllers/Api/Owner.php` API owner (login, paket, destinasi, status pesanan, pengaturan, reset, upload foto). Dijaga filter `app/Filters/OwnerAuth.php`.
+- `app/Database/Migrations/` skema tabel, `app/Database/Seeds/` data contoh (`demo-data.json`).
+- `public/js/store.js` lapisan data di browser, sekarang memanggil API. `public/uploads/` foto yang diunggah owner.
+
+## Aturan harga
+
+Sama seperti `../README.md`. Total selalu dihitung ulang di server; angka dari browser tidak dipakai.

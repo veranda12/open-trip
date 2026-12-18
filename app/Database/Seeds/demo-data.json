@@ -1,0 +1,883 @@
+{
+ "settings": {
+  "brand": "Jelajah Awan",
+  "whatsapp": "",
+  "email": "",
+  "privateMinPax": 2,
+  "sample": true,
+  "payExpiryHours": 24
+ },
+ "destinations": [
+  {
+   "id": "tokyo",
+   "name": "Tokyo",
+   "country": "Jepang",
+   "lat": 35.69,
+   "lon": 139.69,
+   "airport": "HND",
+   "direction": "out",
+   "days": 3,
+   "privatePrice": 6500000,
+   "privateTicket": 7000000,
+   "art": "fuji",
+   "image": "img/trip/tokyo.webp",
+   "desc": "Shibuya, Asakusa, dan sehari ke kaki Gunung Fuji.",
+   "nameEn": "",
+   "countryEn": "Japan",
+   "descEn": "Shibuya, Asakusa, and a day at the foot of Mount Fuji.",
+   "requirements": "Paspor berlaku minimal 6 bulan dari tanggal berangkat. Syarat visa mengikuti aturan terbaru negara tujuan; tim kami membantu cek dan menyiapkan dokumen sebelum berangkat.",
+   "requirementsEn": "Passport valid for at least 6 months from departure. Visa rules follow the latest regulations of the destination country; our team helps check and prepare documents before departure."
+  },
+  {
+   "id": "kyoto",
+   "name": "Kyoto",
+   "country": "Jepang",
+   "lat": 35.01,
+   "lon": 135.77,
+   "airport": "KIX",
+   "direction": "out",
+   "days": 2,
+   "privatePrice": 4200000,
+   "privateTicket": 0,
+   "art": "torii",
+   "image": "img/trip/kyoto.webp",
+   "desc": "Kuil, gerbang torii berjajar, dan jalan kayu kota tua.",
+   "nameEn": "",
+   "countryEn": "Japan",
+   "descEn": "Temples, rows of torii gates, and wooden old-town streets.",
+   "requirements": "Paspor berlaku minimal 6 bulan dari tanggal berangkat. Syarat visa mengikuti aturan terbaru negara tujuan; tim kami membantu cek dan menyiapkan dokumen sebelum berangkat.",
+   "requirementsEn": "Passport valid for at least 6 months from departure. Visa rules follow the latest regulations of the destination country; our team helps check and prepare documents before departure."
+  },
+  {
+   "id": "osaka",
+   "name": "Osaka",
+   "country": "Jepang",
+   "lat": 34.69,
+   "lon": 135.5,
+   "airport": "KIX",
+   "direction": "out",
+   "days": 2,
+   "privatePrice": 3800000,
+   "privateTicket": 0,
+   "art": "castle",
+   "image": "img/trip/osaka.webp",
+   "desc": "Kastil Osaka dan jajanan kaki lima Dotonbori.",
+   "nameEn": "",
+   "countryEn": "Japan",
+   "descEn": "Osaka Castle and Dotonbori street food.",
+   "requirements": "Paspor berlaku minimal 6 bulan dari tanggal berangkat. Syarat visa mengikuti aturan terbaru negara tujuan; tim kami membantu cek dan menyiapkan dokumen sebelum berangkat.",
+   "requirementsEn": "Passport valid for at least 6 months from departure. Visa rules follow the latest regulations of the destination country; our team helps check and prepare documents before departure."
+  },
+  {
+   "id": "seoul",
+   "name": "Seoul",
+   "country": "Korea Selatan",
+   "lat": 37.57,
+   "lon": 126.98,
+   "airport": "ICN",
+   "direction": "out",
+   "days": 4,
+   "privatePrice": 7800000,
+   "privateTicket": 5500000,
+   "art": "palace",
+   "image": "img/trip/seoul.webp",
+   "desc": "Istana, hanok, dan pasar malam.",
+   "nameEn": "",
+   "countryEn": "South Korea",
+   "descEn": "Palaces, hanok houses, and night markets.",
+   "requirements": "Paspor berlaku minimal 6 bulan dari tanggal berangkat. Syarat visa mengikuti aturan terbaru negara tujuan; tim kami membantu cek dan menyiapkan dokumen sebelum berangkat.",
+   "requirementsEn": "Passport valid for at least 6 months from departure. Visa rules follow the latest regulations of the destination country; our team helps check and prepare documents before departure."
+  },
+  {
+   "id": "istanbul",
+   "name": "Istanbul",
+   "country": "Turki",
+   "lat": 41.01,
+   "lon": 28.98,
+   "airport": "IST",
+   "direction": "out",
+   "days": 4,
+   "privatePrice": 8200000,
+   "privateTicket": 9500000,
+   "art": "mosque",
+   "image": "img/trip/istanbul.webp",
+   "desc": "Dua benua dalam satu kota, menyusuri Bosphorus.",
+   "nameEn": "",
+   "countryEn": "Turkey",
+   "descEn": "Two continents in one city, along the Bosphorus.",
+   "requirements": "Paspor berlaku minimal 6 bulan dari tanggal berangkat. Syarat visa mengikuti aturan terbaru negara tujuan; tim kami membantu cek dan menyiapkan dokumen sebelum berangkat.",
+   "requirementsEn": "Passport valid for at least 6 months from departure. Visa rules follow the latest regulations of the destination country; our team helps check and prepare documents before departure."
+  },
+  {
+   "id": "cappadocia",
+   "name": "Cappadocia",
+   "country": "Turki",
+   "lat": 38.64,
+   "lon": 34.83,
+   "airport": "NAV",
+   "direction": "out",
+   "days": 3,
+   "privatePrice": 7400000,
+   "privateTicket": 0,
+   "art": "balloon",
+   "image": "img/trip/cappadocia.webp",
+   "desc": "Lembah batu dan balon udara saat matahari terbit.",
+   "nameEn": "",
+   "countryEn": "Turkey",
+   "descEn": "Rock valleys and hot air balloons at sunrise.",
+   "requirements": "Paspor berlaku minimal 6 bulan dari tanggal berangkat. Syarat visa mengikuti aturan terbaru negara tujuan; tim kami membantu cek dan menyiapkan dokumen sebelum berangkat.",
+   "requirementsEn": "Passport valid for at least 6 months from departure. Visa rules follow the latest regulations of the destination country; our team helps check and prepare documents before departure."
+  },
+  {
+   "id": "hanoi",
+   "name": "Hanoi dan Halong",
+   "country": "Vietnam",
+   "lat": 21.0,
+   "lon": 106.3,
+   "airport": "HAN",
+   "direction": "out",
+   "days": 4,
+   "privatePrice": 4800000,
+   "privateTicket": 3800000,
+   "art": "karst",
+   "image": "img/trip/hanoi.webp",
+   "desc": "Kota lama Hanoi dan menginap di kapal di Teluk Halong.",
+   "nameEn": "Hanoi and Halong",
+   "countryEn": "",
+   "descEn": "Hanoi old quarter and a night on a boat in Halong Bay.",
+   "requirements": "Paspor berlaku minimal 6 bulan dari tanggal berangkat. Syarat visa mengikuti aturan terbaru negara tujuan; tim kami membantu cek dan menyiapkan dokumen sebelum berangkat.",
+   "requirementsEn": "Passport valid for at least 6 months from departure. Visa rules follow the latest regulations of the destination country; our team helps check and prepare documents before departure."
+  },
+  {
+   "id": "bangkok",
+   "name": "Bangkok",
+   "country": "Thailand",
+   "lat": 13.76,
+   "lon": 100.5,
+   "airport": "BKK",
+   "direction": "out",
+   "days": 3,
+   "privatePrice": 2300000,
+   "privateTicket": 1000000,
+   "art": "chedi",
+   "image": "img/trip/bangkok.webp",
+   "desc": "Kuil, pasar terapung, dan kuliner jalanan.",
+   "nameEn": "",
+   "countryEn": "",
+   "descEn": "Temples, floating markets, and street food.",
+   "requirements": "Paspor berlaku minimal 6 bulan dari tanggal berangkat. Syarat visa mengikuti aturan terbaru negara tujuan; tim kami membantu cek dan menyiapkan dokumen sebelum berangkat.",
+   "requirementsEn": "Passport valid for at least 6 months from departure. Visa rules follow the latest regulations of the destination country; our team helps check and prepare documents before departure."
+  },
+  {
+   "id": "bali",
+   "name": "Bali",
+   "country": "Indonesia",
+   "lat": -8.41,
+   "lon": 115.19,
+   "airport": "DPS",
+   "direction": "in",
+   "days": 3,
+   "privatePrice": 4200000,
+   "privateTicket": 3200000,
+   "art": "gate",
+   "image": "img/trip/bali.webp",
+   "desc": "Ubud, sawah terasering, dan pantai selatan.",
+   "nameEn": "",
+   "countryEn": "",
+   "descEn": "Ubud, rice terraces, and the southern beaches.",
+   "requirements": "Paspor berlaku minimal 6 bulan dari tanggal tiba. Visa Indonesia (bebas visa, visa on arrival, atau e-VOA) tergantung kewarganegaraan; tim kami membantu cek sebelum berangkat.",
+   "requirementsEn": "Passport valid for at least 6 months from arrival. Indonesian visa (visa-free, visa on arrival or e-VOA) depends on nationality; our team helps check before you travel."
+  },
+  {
+   "id": "labuanbajo",
+   "name": "Labuan Bajo",
+   "country": "Indonesia",
+   "lat": -8.5,
+   "lon": 119.89,
+   "airport": "LBJ",
+   "direction": "in",
+   "days": 3,
+   "privatePrice": 6800000,
+   "privateTicket": 0,
+   "art": "komodo",
+   "image": "img/trip/labuanbajo.webp",
+   "desc": "Pulau Padar, pantai merah muda, dan komodo.",
+   "nameEn": "",
+   "countryEn": "",
+   "descEn": "Padar Island, the pink beach, and Komodo dragons.",
+   "requirements": "Paspor berlaku minimal 6 bulan dari tanggal tiba. Visa Indonesia (bebas visa, visa on arrival, atau e-VOA) tergantung kewarganegaraan; tim kami membantu cek sebelum berangkat.",
+   "requirementsEn": "Passport valid for at least 6 months from arrival. Indonesian visa (visa-free, visa on arrival or e-VOA) depends on nationality; our team helps check before you travel."
+  },
+  {
+   "id": "rajaampat",
+   "name": "Raja Ampat",
+   "country": "Indonesia",
+   "lat": -0.23,
+   "lon": 130.52,
+   "airport": "SOQ",
+   "direction": "in",
+   "days": 4,
+   "privatePrice": 11500000,
+   "privateTicket": 7000000,
+   "art": "photo",
+   "image": "img/raja-ampat-card.webp",
+   "desc": "Gugusan pulau karst dan laut sebening kaca.",
+   "nameEn": "",
+   "countryEn": "",
+   "descEn": "Karst island clusters and glass-clear sea.",
+   "requirements": "Paspor berlaku minimal 6 bulan dari tanggal tiba. Visa Indonesia (bebas visa, visa on arrival, atau e-VOA) tergantung kewarganegaraan; tim kami membantu cek sebelum berangkat.",
+   "requirementsEn": "Passport valid for at least 6 months from arrival. Indonesian visa (visa-free, visa on arrival or e-VOA) depends on nationality; our team helps check before you travel."
+  },
+  {
+   "id": "yogyakarta",
+   "name": "Yogyakarta",
+   "country": "Indonesia",
+   "lat": -7.8,
+   "lon": 110.37,
+   "airport": "YIA",
+   "direction": "in",
+   "days": 3,
+   "privatePrice": 3600000,
+   "privateTicket": 2600000,
+   "art": "stupa",
+   "image": "img/trip/yogyakarta.webp",
+   "desc": "Borobudur saat fajar, Prambanan, dan kota keraton.",
+   "nameEn": "",
+   "countryEn": "",
+   "descEn": "Borobudur at dawn, Prambanan, and the palace city.",
+   "requirements": "Paspor berlaku minimal 6 bulan dari tanggal tiba. Visa Indonesia (bebas visa, visa on arrival, atau e-VOA) tergantung kewarganegaraan; tim kami membantu cek sebelum berangkat.",
+   "requirementsEn": "Passport valid for at least 6 months from arrival. Indonesian visa (visa-free, visa on arrival or e-VOA) depends on nationality; our team helps check before you travel."
+  }
+ ],
+ "packages": [
+  {
+   "id": "jepang-musim-semi",
+   "title": "Jepang Musim Semi",
+   "direction": "out",
+   "origin": "Jakarta (CGK)",
+   "destIds": [
+    "tokyo",
+    "kyoto",
+    "osaka"
+   ],
+   "days": 7,
+   "landPrice": 14500000,
+   "ticketPrice": 7000000,
+   "lodging": "Hotel bintang 3, 2 orang per kamar",
+   "mealsPerDay": 1,
+   "art": "fuji",
+   "image": "img/trip/tokyo.webp",
+   "allowSelfTicket": true,
+   "published": true,
+   "includes": [
+    "Tiket pesawat pulang pergi (jika dibelikan kami)",
+    "Penginapan 6 malam",
+    "Makan 1 kali sehari (sarapan)",
+    "Transportasi selama tur",
+    "Pemandu berbahasa Indonesia"
+   ],
+   "excludes": [
+    "Visa",
+    "Pengeluaran pribadi",
+    "Tiket masuk yang tidak tercantum"
+   ],
+   "departures": [
+    {
+     "id": "dep-s60g89",
+     "date": "2027-03-25",
+     "seats": 20,
+     "booked": 6,
+     "ticketPrice": 7400000
+    },
+    {
+     "id": "dep-3skqxe",
+     "date": "2027-04-08",
+     "seats": 20,
+     "booked": 2,
+     "ticketPrice": null
+    },
+    {
+     "id": "dep-tm7ci1",
+     "date": "2027-04-22",
+     "seats": 18,
+     "booked": 0,
+     "ticketPrice": 6800000
+    }
+   ],
+   "titleEn": "Japan in Spring",
+   "lodgingEn": "3-star hotel, 2 people per room",
+   "includesEn": [
+    "Return flight (if booked by us)",
+    "6 nights accommodation",
+    "1 meal a day (breakfast)",
+    "Transport during the tour",
+    "Indonesian-speaking guide"
+   ],
+   "excludesEn": [
+    "Visa",
+    "Personal expenses",
+    "Entrance tickets not listed"
+   ],
+   "meetingPoint": "Bandara Soekarno-Hatta Terminal 3, 3 jam sebelum jadwal terbang",
+   "meetingPointEn": "Soekarno-Hatta Airport Terminal 3, 3 hours before departure",
+   "itinerary": [
+    {
+     "title": "Berangkat ke Tokyo",
+     "desc": "Kumpul di bandara, terbang malam ke Tokyo.",
+     "titleEn": "Fly to Tokyo",
+     "descEn": "Meet at the airport, overnight flight to Tokyo."
+    },
+    {
+     "title": "Tokyo",
+     "desc": "Tiba pagi, Asakusa dan Senso-ji, sore di Shibuya.",
+     "titleEn": "Tokyo",
+     "descEn": "Arrive in the morning, Asakusa and Senso-ji, Shibuya in the afternoon."
+    },
+    {
+     "title": "Gunung Fuji",
+     "desc": "Sehari ke kawasan Kawaguchiko dengan pemandangan Fuji.",
+     "titleEn": "Mount Fuji",
+     "descEn": "Day trip to the Kawaguchiko area with views of Fuji."
+    },
+    {
+     "title": "Tokyo ke Kyoto",
+     "desc": "Kereta ke Kyoto, sore di Gion.",
+     "titleEn": "Tokyo to Kyoto",
+     "descEn": "Train to Kyoto, Gion in the afternoon."
+    },
+    {
+     "title": "Kyoto",
+     "desc": "Fushimi Inari dan Kiyomizu-dera.",
+     "titleEn": "Kyoto",
+     "descEn": "Fushimi Inari and Kiyomizu-dera."
+    },
+    {
+     "title": "Osaka",
+     "desc": "Kastil Osaka dan kuliner Dotonbori.",
+     "titleEn": "Osaka",
+     "descEn": "Osaka Castle and Dotonbori food."
+    },
+    {
+     "title": "Pulang",
+     "desc": "Ke bandara Kansai, terbang pulang.",
+     "titleEn": "Fly home",
+     "descEn": "To Kansai airport, flight home."
+    }
+   ],
+   "gallery": [
+    "img/trip/tokyo.webp",
+    "img/trip/kyoto.webp",
+    "img/trip/osaka.webp"
+   ]
+  },
+  {
+   "id": "seoul-musim-gugur",
+   "title": "Seoul Musim Gugur",
+   "direction": "out",
+   "origin": "Jakarta (CGK)",
+   "destIds": [
+    "seoul"
+   ],
+   "days": 5,
+   "landPrice": 9000000,
+   "ticketPrice": 5500000,
+   "lodging": "Hotel bintang 3, 2 orang per kamar",
+   "mealsPerDay": 1,
+   "art": "palace",
+   "image": "img/trip/seoul.webp",
+   "allowSelfTicket": true,
+   "published": true,
+   "includes": [
+    "Tiket pesawat pulang pergi (jika dibelikan kami)",
+    "Penginapan 4 malam",
+    "Makan 1 kali sehari",
+    "Bus selama tur"
+   ],
+   "excludes": [
+    "Visa",
+    "Pengeluaran pribadi"
+   ],
+   "departures": [
+    {
+     "id": "dep-9o5e7k",
+     "date": "2027-10-14",
+     "seats": 25,
+     "booked": 3,
+     "ticketPrice": null
+    },
+    {
+     "id": "dep-0oeezb",
+     "date": "2027-10-28",
+     "seats": 25,
+     "booked": 0,
+     "ticketPrice": 5900000
+    }
+   ],
+   "titleEn": "Seoul in Autumn",
+   "lodgingEn": "3-star hotel, 2 people per room",
+   "includesEn": [
+    "Return flight (if booked by us)",
+    "4 nights accommodation",
+    "1 meal a day",
+    "Bus during the tour"
+   ],
+   "excludesEn": [
+    "Visa",
+    "Personal expenses"
+   ],
+   "meetingPoint": "Bandara Soekarno-Hatta Terminal 3, 3 jam sebelum jadwal terbang",
+   "meetingPointEn": "Soekarno-Hatta Airport Terminal 3, 3 hours before departure",
+   "itinerary": [],
+   "gallery": [
+    "img/trip/seoul.webp"
+   ]
+  },
+  {
+   "id": "turki-dua-benua",
+   "title": "Turki Dua Benua",
+   "direction": "out",
+   "origin": "Jakarta (CGK)",
+   "destIds": [
+    "istanbul",
+    "cappadocia"
+   ],
+   "days": 9,
+   "landPrice": 16000000,
+   "ticketPrice": 9500000,
+   "lodging": "Hotel bintang 4, 2 orang per kamar",
+   "mealsPerDay": 2,
+   "art": "balloon",
+   "image": "img/trip/cappadocia.webp",
+   "allowSelfTicket": true,
+   "published": true,
+   "includes": [
+    "Tiket pesawat pulang pergi (jika dibelikan kami)",
+    "Penginapan 7 malam",
+    "Makan 2 kali sehari",
+    "Pesawat domestik Istanbul ke Cappadocia",
+    "Pemandu lokal"
+   ],
+   "excludes": [
+    "Balon udara (opsional)",
+    "Pengeluaran pribadi"
+   ],
+   "departures": [
+    {
+     "id": "dep-u3q98g",
+     "date": "2027-05-06",
+     "seats": 20,
+     "booked": 4,
+     "ticketPrice": null
+    },
+    {
+     "id": "dep-c77yiw",
+     "date": "2027-06-10",
+     "seats": 20,
+     "booked": 1,
+     "ticketPrice": 10200000
+    }
+   ],
+   "titleEn": "Turkey, Two Continents",
+   "lodgingEn": "4-star hotel, 2 people per room",
+   "includesEn": [
+    "Return flight (if booked by us)",
+    "7 nights accommodation",
+    "2 meals a day",
+    "Domestic flight Istanbul to Cappadocia",
+    "Local guide"
+   ],
+   "excludesEn": [
+    "Hot air balloon (optional)",
+    "Personal expenses"
+   ],
+   "meetingPoint": "Bandara Soekarno-Hatta Terminal 3, 3 jam sebelum jadwal terbang",
+   "meetingPointEn": "Soekarno-Hatta Airport Terminal 3, 3 hours before departure",
+   "itinerary": [],
+   "gallery": [
+    "img/trip/istanbul.webp",
+    "img/trip/cappadocia.webp"
+   ]
+  },
+  {
+   "id": "vietnam-halong",
+   "title": "Hanoi dan Teluk Halong",
+   "direction": "out",
+   "origin": "Jakarta (CGK)",
+   "destIds": [
+    "hanoi"
+   ],
+   "days": 5,
+   "landPrice": 5200000,
+   "ticketPrice": 3800000,
+   "lodging": "Hotel bintang 3 dan 1 malam di kapal",
+   "mealsPerDay": 1,
+   "art": "karst",
+   "image": "img/trip/hanoi.webp",
+   "allowSelfTicket": true,
+   "published": true,
+   "includes": [
+    "Tiket pesawat pulang pergi (jika dibelikan kami)",
+    "Penginapan 4 malam",
+    "Makan 1 kali sehari",
+    "Kapal di Teluk Halong"
+   ],
+   "excludes": [
+    "Pengeluaran pribadi"
+   ],
+   "departures": [
+    {
+     "id": "dep-tegj1k",
+     "date": "2027-02-18",
+     "seats": 22,
+     "booked": 5,
+     "ticketPrice": null
+    },
+    {
+     "id": "dep-lsb5vd",
+     "date": "2027-03-11",
+     "seats": 22,
+     "booked": 0,
+     "ticketPrice": null
+    }
+   ],
+   "titleEn": "Hanoi and Halong Bay",
+   "lodgingEn": "3-star hotel and 1 night on a boat",
+   "includesEn": [
+    "Return flight (if booked by us)",
+    "4 nights accommodation",
+    "1 meal a day",
+    "Boat in Halong Bay"
+   ],
+   "excludesEn": [
+    "Personal expenses"
+   ],
+   "meetingPoint": "Bandara Soekarno-Hatta Terminal 3, 3 jam sebelum jadwal terbang",
+   "meetingPointEn": "Soekarno-Hatta Airport Terminal 3, 3 hours before departure",
+   "itinerary": [],
+   "gallery": [
+    "img/trip/hanoi.webp"
+   ]
+  },
+  {
+   "id": "bangkok-hemat",
+   "title": "Bangkok Hemat",
+   "direction": "out",
+   "origin": "Jakarta (CGK)",
+   "destIds": [
+    "bangkok"
+   ],
+   "days": 4,
+   "landPrice": 2000000,
+   "ticketPrice": 1000000,
+   "lodging": "Hotel bintang 3, 2 orang per kamar",
+   "mealsPerDay": 1,
+   "art": "chedi",
+   "image": "img/trip/bangkok.webp",
+   "allowSelfTicket": true,
+   "published": true,
+   "includes": [
+    "Tiket pesawat pulang pergi (jika dibelikan kami)",
+    "Penginapan 3 malam",
+    "Makan 1 kali sehari",
+    "Daftar destinasi: Grand Palace, Wat Arun, pasar terapung"
+   ],
+   "excludes": [
+    "Pengeluaran pribadi"
+   ],
+   "departures": [
+    {
+     "id": "dep-grpcp5",
+     "date": "2027-01-21",
+     "seats": 30,
+     "booked": 8,
+     "ticketPrice": null
+    },
+    {
+     "id": "dep-wkmgv6",
+     "date": "2027-02-11",
+     "seats": 30,
+     "booked": 0,
+     "ticketPrice": 1250000
+    }
+   ],
+   "titleEn": "Bangkok on a Budget",
+   "lodgingEn": "3-star hotel, 2 people per room",
+   "includesEn": [
+    "Return flight (if booked by us)",
+    "3 nights accommodation",
+    "1 meal a day",
+    "Places: Grand Palace, Wat Arun, floating market"
+   ],
+   "excludesEn": [
+    "Personal expenses"
+   ],
+   "meetingPoint": "Bandara Soekarno-Hatta Terminal 3, 3 jam sebelum jadwal terbang",
+   "meetingPointEn": "Soekarno-Hatta Airport Terminal 3, 3 hours before departure",
+   "itinerary": [
+    {
+     "title": "Tiba di Bangkok",
+     "desc": "Check-in hotel, malam di pasar malam.",
+     "titleEn": "Arrive in Bangkok",
+     "descEn": "Hotel check-in, evening at a night market."
+    },
+    {
+     "title": "Kuil kota tua",
+     "desc": "Grand Palace, Wat Pho, dan Wat Arun.",
+     "titleEn": "Old town temples",
+     "descEn": "Grand Palace, Wat Pho and Wat Arun."
+    },
+    {
+     "title": "Pasar terapung",
+     "desc": "Pagi ke pasar terapung, sore bebas.",
+     "titleEn": "Floating market",
+     "descEn": "Floating market in the morning, free afternoon."
+    },
+    {
+     "title": "Pulang",
+     "desc": "Sarapan, ke bandara.",
+     "titleEn": "Fly home",
+     "descEn": "Breakfast, to the airport."
+    }
+   ],
+   "gallery": [
+    "img/trip/bangkok.webp"
+   ]
+  },
+  {
+   "id": "bali-komodo",
+   "title": "Bali dan Komodo",
+   "direction": "in",
+   "origin": "Singapura (SIN)",
+   "destIds": [
+    "bali",
+    "labuanbajo"
+   ],
+   "days": 6,
+   "landPrice": 8500000,
+   "ticketPrice": 3200000,
+   "lodging": "Villa dan hotel bintang 4, 2 orang per kamar",
+   "mealsPerDay": 1,
+   "art": "komodo",
+   "image": "img/trip/labuanbajo.webp",
+   "allowSelfTicket": true,
+   "published": true,
+   "includes": [
+    "Tiket pesawat dari Singapura (jika dibelikan kami)",
+    "Penerbangan Bali ke Labuan Bajo",
+    "Penginapan 5 malam",
+    "Makan 1 kali sehari",
+    "Kapal sehari di Taman Nasional Komodo"
+   ],
+   "excludes": [
+    "Visa on arrival",
+    "Pengeluaran pribadi"
+   ],
+   "departures": [
+    {
+     "id": "dep-l6ojfs",
+     "date": "2027-04-15",
+     "seats": 16,
+     "booked": 2,
+     "ticketPrice": null
+    },
+    {
+     "id": "dep-thhexc",
+     "date": "2027-07-08",
+     "seats": 16,
+     "booked": 0,
+     "ticketPrice": 3600000
+    }
+   ],
+   "titleEn": "Bali and Komodo",
+   "lodgingEn": "Villa and 4-star hotel, 2 people per room",
+   "includesEn": [
+    "Flight from Singapore (if booked by us)",
+    "Flight Bali to Labuan Bajo",
+    "5 nights accommodation",
+    "1 meal a day",
+    "Day boat in Komodo National Park"
+   ],
+   "excludesEn": [
+    "Visa on arrival",
+    "Personal expenses"
+   ],
+   "meetingPoint": "Bandara Changi Terminal 1, 3 jam sebelum jadwal terbang",
+   "meetingPointEn": "Changi Airport Terminal 1, 3 hours before departure",
+   "itinerary": [
+    {
+     "title": "Tiba di Bali",
+     "desc": "Jemput bandara, menginap di villa Ubud.",
+     "titleEn": "Arrive in Bali",
+     "descEn": "Airport pick-up, stay at a villa in Ubud."
+    },
+    {
+     "title": "Ubud",
+     "desc": "Sawah Tegallalang dan pasar seni Ubud.",
+     "titleEn": "Ubud",
+     "descEn": "Tegallalang rice terraces and Ubud art market."
+    },
+    {
+     "title": "Bali ke Labuan Bajo",
+     "desc": "Terbang ke Labuan Bajo, sore di Bukit Sylvia.",
+     "titleEn": "Bali to Labuan Bajo",
+     "descEn": "Fly to Labuan Bajo, sunset at Sylvia Hill."
+    },
+    {
+     "title": "Taman Nasional Komodo",
+     "desc": "Kapal seharian: Padar, Pink Beach, Pulau Komodo.",
+     "titleEn": "Komodo National Park",
+     "descEn": "Full-day boat: Padar, Pink Beach, Komodo Island."
+    },
+    {
+     "title": "Bebas",
+     "desc": "Waktu bebas di Labuan Bajo.",
+     "titleEn": "Free day",
+     "descEn": "Free time in Labuan Bajo."
+    },
+    {
+     "title": "Pulang",
+     "desc": "Terbang ke Bali lalu pulang.",
+     "titleEn": "Fly home",
+     "descEn": "Fly to Bali and home."
+    }
+   ],
+   "gallery": [
+    "img/trip/bali.webp",
+    "img/trip/labuanbajo.webp"
+   ]
+  },
+  {
+   "id": "raja-ampat",
+   "title": "Raja Ampat Hopping Pulau",
+   "direction": "in",
+   "origin": "Kuala Lumpur (KUL)",
+   "destIds": [
+    "rajaampat"
+   ],
+   "days": 5,
+   "landPrice": 12000000,
+   "ticketPrice": 7000000,
+   "lodging": "Homestay tepi laut, 2 orang per kamar",
+   "mealsPerDay": 3,
+   "art": "photo",
+   "image": "img/raja-ampat-card.webp",
+   "allowSelfTicket": true,
+   "published": true,
+   "includes": [
+    "Tiket pesawat dari Kuala Lumpur (jika dibelikan kami)",
+    "Penginapan 4 malam",
+    "Makan 3 kali sehari",
+    "Speedboat antar pulau",
+    "Izin masuk kawasan"
+   ],
+   "excludes": [
+    "Peralatan selam",
+    "Pengeluaran pribadi"
+   ],
+   "departures": [
+    {
+     "id": "dep-bienro",
+     "date": "2027-03-04",
+     "seats": 12,
+     "booked": 3,
+     "ticketPrice": null
+    },
+    {
+     "id": "dep-jl5bjk",
+     "date": "2027-10-07",
+     "seats": 12,
+     "booked": 0,
+     "ticketPrice": 7400000
+    }
+   ],
+   "titleEn": "Raja Ampat Island Hopping",
+   "lodgingEn": "Seaside homestay, 2 people per room",
+   "includesEn": [
+    "Flight from Kuala Lumpur (if booked by us)",
+    "4 nights accommodation",
+    "3 meals a day",
+    "Speedboat between islands",
+    "Area entry permit"
+   ],
+   "excludesEn": [
+    "Diving gear",
+    "Personal expenses"
+   ],
+   "meetingPoint": "Bandara KLIA Terminal 1, 3 jam sebelum jadwal terbang",
+   "meetingPointEn": "KLIA Terminal 1, 3 hours before departure",
+   "itinerary": [],
+   "gallery": []
+  },
+  {
+   "id": "jogja-heritage",
+   "title": "Yogyakarta Heritage",
+   "direction": "in",
+   "origin": "Singapura (SIN)",
+   "destIds": [
+    "yogyakarta"
+   ],
+   "days": 4,
+   "landPrice": 4500000,
+   "ticketPrice": 2600000,
+   "lodging": "Hotel bintang 4, 2 orang per kamar",
+   "mealsPerDay": 1,
+   "art": "stupa",
+   "image": "img/trip/yogyakarta.webp",
+   "allowSelfTicket": true,
+   "published": true,
+   "includes": [
+    "Tiket pesawat dari Singapura (jika dibelikan kami)",
+    "Penginapan 3 malam",
+    "Makan 1 kali sehari",
+    "Borobudur dan Prambanan"
+   ],
+   "excludes": [
+    "Pengeluaran pribadi"
+   ],
+   "departures": [
+    {
+     "id": "dep-6sdee0",
+     "date": "2027-05-20",
+     "seats": 20,
+     "booked": 0,
+     "ticketPrice": null
+    },
+    {
+     "id": "dep-hjjr3w",
+     "date": "2027-08-12",
+     "seats": 20,
+     "booked": 0,
+     "ticketPrice": null
+    }
+   ],
+   "titleEn": "Yogyakarta Heritage",
+   "lodgingEn": "4-star hotel, 2 people per room",
+   "includesEn": [
+    "Flight from Singapore (if booked by us)",
+    "3 nights accommodation",
+    "1 meal a day",
+    "Borobudur and Prambanan"
+   ],
+   "excludesEn": [
+    "Personal expenses"
+   ],
+   "meetingPoint": "Bandara Changi Terminal 1, 3 jam sebelum jadwal terbang",
+   "meetingPointEn": "Changi Airport Terminal 1, 3 hours before departure",
+   "itinerary": [],
+   "gallery": [
+    "img/trip/yogyakarta.webp"
+   ]
+  }
+ ],
+ "bookings": [],
+ "promos": [
+  {
+   "code": "HEMAT10",
+   "kind": "percent",
+   "value": 10,
+   "validUntil": "",
+   "quota": 50,
+   "active": true
+  }
+ ]
+}
